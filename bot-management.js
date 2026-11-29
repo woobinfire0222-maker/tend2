@@ -183,11 +183,11 @@
       const id=String(g.guild_id);
       if(!map.has(id))map.set(id,{server_id:id,server_name:g.guild_name||"Discord 서버",plan:"none",entitled:false,expired:false,requiresActivation:true});
     });
-    const rows=[...map.values()].sort((a,b)=>String(a.server_name||"").localeCompare(String(b.server_name||""),"ko"));
+    let rows=[...map.values()].sort((a,b)=>String(a.server_name||"").localeCompare(String(b.server_name||""),"ko"));
     if(!rows.length){
       select.innerHTML='<option value="">표시할 Discord 서버가 없습니다.</option>';
       serverId="";serverPlan="none";applyPlanRestrictions();
-      $("#managed-server-info").textContent="Discord 관리자 서버 목록을 찾지 못했어요. Discord 계정 권한을 새로 확인해 주세요.";
+      $("#managed-server-info").textContent="이용 권한이 연결된 서버가 없어요.";
       return;
     }
     let inventory={data:[],error:null};
@@ -197,18 +197,37 @@
       console.warn("Discord guild inventory lookup timed out; showing saved server names:",e);
       inventory={data:[],error:e};
     }
-    const inventoryReady=!inventory.error;
+    if(inventory.error){
+      console.error("Cannot verify whether TEND bot is in each server:",inventory.error);
+      select.innerHTML='<option value="">봇 연결 상태를 확인하지 못했어요</option>';
+      serverId="";serverPlan="none";applyPlanRestrictions();
+      $("#managed-server-info").textContent="Discord 봇 연결 상태를 확인하지 못해 서버 목록을 표시하지 않았어요. 잠시 후 새로고침해 주세요.";
+      notify("봇이 초대된 서버인지 확인하지 못했어요. 다시 시도해 주세요.");
+      return;
+    }
     const guildMap=new Map((inventory.data||[]).map(g=>[String(g.server_id),g]));
     rows.forEach(r=>{
       const g=guildMap.get(String(r.server_id));
       r.botGuild=g||null;
       if(g?.server_name)r.server_name=g.server_name;
     });
+    rows=rows.filter(r=>r.botGuild?.bot_present===true);
+    if(!rows.length){
+      select.innerHTML='<option value="">봇이 초대된 서버가 없습니다.</option>';
+      serverId="";serverPlan="none";applyPlanRestrictions();
+      $("#managed-server-info").textContent="TEND 봇이 초대된 서버 중 이용 권한이 연결된 서버가 없어요.";
+      return;
+    }
+    const expiredRows=rows.filter(r=>r.expired);
+    if(expiredRows.length){
+      const names=expiredRows.slice(0,3).map(r=>r.server_name||"Discord 서버").join(", ");
+      const suffix=expiredRows.length>3?" 외 "+(expiredRows.length-3)+"개":"";
+      notify("이용 기간이 만료된 서버가 있어요: "+names+suffix);
+    }
     const optionLabel=r=>{
       const plan=r.plan==="FREE"?"FREE":r.plan==="none"?"":r.plan;
       const state=r.expired?"기간 만료":r.requiresActivation?"이용 연결 필요":plan==="FREE"?"FREE":"유료";
-      const botState=inventoryReady&&!r.botGuild?" · 봇 미참여":"";
-      return escapeHtml(r.server_name||"Discord 서버")+" · "+state+botState;
+      return escapeHtml(r.server_name||"Discord 서버")+" · "+state;
     };
     select.innerHTML='<option value="">관리할 서버 선택</option>'+rows.map(r=>{
       const disabled=!r.entitled||r.expired;
