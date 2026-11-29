@@ -24,7 +24,7 @@
   {type:"event_reaction_add",group:"이벤트",kind:"event",label:"메시지에 반응이 추가되면",fields:[{key:"emoji",label:"이모지 필터 (선택)",placeholder:"예: 👍",kind:"text"}]},
   {type:"condition_starts_with",group:"조건",kind:"condition",label:"메시지가 특정 글자로 시작하면",fields:[{key:"text",label:"시작 문자열",placeholder:"!",kind:"value",full:true}]},
   {type:"condition_ends_with",group:"조건",kind:"condition",label:"메시지가 특정 글자로 끝나면",fields:[{key:"text",label:"끝 문자열",placeholder:"?",kind:"value",full:true}]},
-  {type:"condition_equals",group:"조건",kind:"condition",label:"메시지가 정확히 일치하면",fields:[{key:"text",label:"비교할 메시지",placeholder:"정확한 문장",kind:"value",full:true}]},
+  {type:"condition_equals",group:"조건",kind:"condition",label:"메시지가 입력한 문장과 같으면",fields:[{key:"text",label:"비교할 메시지",placeholder:"텍스트 값 블록을 연결하세요.",kind:"value",full:true}]},
   {type:"condition_channel_is",group:"조건",kind:"condition",label:"특정 채널에서 실행 중이면",fields:[{key:"channel_id",label:"채널",placeholder:"채널 선택",kind:"channel",full:true}]},
   {type:"condition_has_attachment",group:"조건",kind:"condition",label:"첨부파일이 있으면",fields:[{key:"expected",label:"첨부파일 조건",kind:"select",options:[["true","첨부파일 있음"],["false","첨부파일 없음"]]}]},
   {type:"condition_is_bot",group:"조건",kind:"condition",label:"작성자가 봇 계정이면",fields:[{key:"expected",label:"작성자 유형",kind:"select",options:[["true","봇 계정"],["false","일반 사용자"]]}]},
