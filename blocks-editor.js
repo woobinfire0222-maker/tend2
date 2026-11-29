@@ -345,9 +345,21 @@
    if(tutorialStage===0){tutorialStage=1;tutorialZoomStage=-1;renderTutorialGuide();return;}
   };
   card.querySelector("[data-guide-exit]").addEventListener("click",()=>{location.href="./blocks.html";});
-  document.querySelector(".blocklyToolboxDiv")?.addEventListener("click",e=>{
-   const row=e.target.closest(".blocklyTreeRow,.blocklyToolboxCategory");if(!row)return;
-   const step=tutorialPlan[tutorialStage];if(step?.category&&row.textContent.trim().includes(step.category)){tutorialStage++;renderTutorialGuide();}
+  const toolbox=workspace.getToolbox?.();
+  const toolboxRoot=toolbox?.HtmlDiv||toolbox?.htmlDiv_||document.querySelector(".blocklyToolboxDiv");
+  toolboxRoot?.addEventListener("click",e=>{
+   const step=tutorialPlan[tutorialStage];if(!step?.category)return;
+   const items=toolbox?.getToolboxItems?.()||[];
+   const selected=items.find(item=>{
+    const name=String(item.getName?.()||"").trim();
+    const div=item.getDiv?.();
+    return name===step.category&&(!div||div===e.target||div.contains(e.target));
+   });
+   const row=e.target.closest('[role="treeitem"],.blocklyTreeRow,.blocklyToolboxCategory,.blocklyToolboxCategoryContainer');
+   const rowName=String(row?.textContent||"").replace(/\\s+/g," ").trim();
+   if(selected||rowName===step.category||rowName.startsWith(step.category+" ")){
+    tutorialStage++;tutorialZoomStage=-1;renderTutorialGuide();
+   }
   },true);
   window.addEventListener("resize",positionTutorialRing);renderTutorialGuide();
  }
@@ -361,8 +373,15 @@
  function positionTutorialRing(){
   const step=tutorialPlan[tutorialStage];let target=null;
   if(step?.category){
-   const labels=[...document.querySelectorAll(".blocklyToolboxDiv .blocklyTreeLabel,.blocklyToolboxDiv .blocklyToolboxCategoryLabel")];
-   const label=labels.find(x=>x.textContent.trim()===step.category);target=label?.closest(".blocklyTreeRow,.blocklyToolboxCategory")||label;
+   const toolbox=workspace.getToolbox?.();
+   const item=(toolbox?.getToolboxItems?.()||[]).find(x=>String(x.getName?.()||"").trim()===step.category);
+   target=item?.getDiv?.()||null;
+   if(!target){
+    const root=toolbox?.HtmlDiv||toolbox?.htmlDiv_||document.querySelector(".blocklyToolboxDiv");
+    const labels=[...(root?.querySelectorAll(".blocklyTreeLabel,.blocklyToolboxCategoryLabel,[role='treeitem']")||[])];
+    const label=labels.find(x=>String(x.textContent||"").replace(/\\s+/g," ").trim()===step.category);
+    target=label?.closest('[role="treeitem"],.blocklyTreeRow,.blocklyToolboxCategory')||label;
+   }
   }else if(step?.block){
    const fly=workspace.getFlyout?.()?.getWorkspace?.();const block=fly?.getAllBlocks(false).find(x=>x.type===step.block);target=block?.getSvgRoot?.();
   }
