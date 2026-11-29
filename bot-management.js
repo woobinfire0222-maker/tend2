@@ -141,15 +141,17 @@
   async function loadServers() {
     const select=$("#managed-server-select");
     select.innerHTML='<option value="">서버 목록 불러오는 중…</option>';
-    const timeout=(promise,ms=20000)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error("서버 권한 조회 시간이 초과됐어요.")),ms))]);
-    let paid,free;
+    const timeout=(promise,ms=20000)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error("서버 목록 조회 시간이 초과됐어요.")),ms))]);
+    let paid,free,guildAccess;
+    const cutoff=new Date(Date.now()-30*24*60*60*1000).toISOString();
     try {
-      [paid,free]=await timeout(Promise.all([
-        sb.from("purchase_requests").select("server_id,server_name,status,created_at,expires_at,plan").eq("user_id",user.id).eq("status","approved").gt("expires_at",new Date().toISOString()).not("server_id","is",null).order("created_at",{ascending:false}),
-        sb.from("free_entitlements").select("server_id,server_name,status,created_at").eq("user_id",user.id).eq("status","active").order("created_at",{ascending:false})
+      [paid,free,guildAccess]=await timeout(Promise.all([
+        sb.from("purchase_requests").select("server_id,server_name,status,created_at,expires_at,plan").eq("user_id",user.id).eq("status","approved").not("server_id","is",null).order("created_at",{ascending:false}),
+        sb.from("free_entitlements").select("server_id,server_name,status,created_at").eq("user_id",user.id).eq("status","active").order("created_at",{ascending:false}),
+        sb.from("discord_user_guilds").select("guild_id,guild_name,is_owner,permissions,can_manage,synced_at").eq("user_id",user.id).eq("can_manage",true).gte("synced_at",cutoff).order("guild_name",{ascending:true})
       ]));
     } catch(e) {
-      console.error("entitled server list request failed:",e);
+      console.error("managed server list request failed:",e);
       select.innerHTML='<option value="">서버 목록을 불러오지 못했어요</option>';
       $("#managed-server-info").textContent=e.message||"서버 목록을 불러오지 못했어요. 새로고침을 눌러 다시 시도해 주세요.";
       notify("서버 목록을 불러오지 못했어요. 다시 시도해 주세요.");
@@ -157,34 +159,75 @@
     }
     if(paid.error&&free.error) {
       console.error("server entitlement queries failed:",paid.error,free.error);
-      select.innerHTML='<option value="">서버 목록을 불러오지 못했어요</option>';
+      select.innerHTML='<option value="">서버 이용 권한을 확인하지 못했어요</option>';
       $("#managed-server-info").textContent=(paid.error.message||"")+(free.error.message?" · "+free.error.message:"");
-      notify("서버 권한을 불러오지 못했어요. 로그인 상태와 권한을 확인해 주세요.");
+      notify("서버 이용 권한을 불러오지 못했어요. 로그인 상태를 확인해 주세요.");
       return;
     }
     if(paid.error)console.warn("paid server list unavailable; continuing with FREE servers:",paid.error);
     if(free.error)console.warn("FREE server list unavailable; continuing with approved servers:",free.error);
+    if(guildAccess.error)console.warn("Discord manageable guild cache unavailable:",guildAccess.error);
     const map=new Map();
-    (free.data||[]).forEach(r=>{if(r.server_id)map.set(String(r.server_id),{...r,plan:"FREE"});});
-    (paid.data||[]).forEach(r=>{if(r.server_id)map.set(String(r.server_id),{...r,plan:r.plan||"유료"});});
-    const rows=[...map.values()];
-    if(!rows.length){select.innerHTML='<option value="">이용 가능한 서버가 없습니다.</option>';serverId="";serverPlan="none";applyPlanRestrictions();$("#managed-server-info").textContent="무료 이용 시작 또는 승인된 이용권이 있는 서버가 여기에 표시돼요.";return;}
+    (free.data||[]).forEach(r=>{
+      if(r.server_id)map.set(String(r.server_id),{...r,server_id:String(r.server_id),plan:"FREE",entitled:true,expired:false});
+    });
+    (paid.data||[]).forEach(r=>{
+      if(!r.server_id)return;
+      const id=String(r.server_id),expired=!!r.expires_at&&new Date(r.expires_at).getTime()<=Date.now();
+      const existing=map.get(id);
+      if(existing?.entitled&&!existing.expired)return;
+      map.set(id,{...r,server_id:id,plan:r.plan||"유료",entitled:!expired,expired});
+    });
+    (guildAccess.data||[]).forEach(g=>{
+      if(!g.guild_id)return;
+      const id=String(g.guild_id);
+      if(!map.has(id))map.set(id,{server_id:id,server_name:g.guild_name||"Discord 서버",plan:"none",entitled:false,expired:false,requiresActivation:true});
+    });
+    const rows=[...map.values()].sort((a,b)=>String(a.server_name||"").localeCompare(String(b.server_name||""),"ko"));
+    if(!rows.length){
+      select.innerHTML='<option value="">표시할 Discord 서버가 없습니다.</option>';
+      serverId="";serverPlan="none";applyPlanRestrictions();
+      $("#managed-server-info").textContent="Discord 관리자 서버 목록을 찾지 못했어요. Discord 계정 권한을 새로 확인해 주세요.";
+      return;
+    }
     let inventory={data:[],error:null};
     try {
       inventory=await timeout(sb.from("discord_guilds").select("server_id,server_name,icon_url,bot_present,synced_at").in("server_id",rows.map(r=>String(r.server_id))),12000);
     } catch(e) {
-      console.warn("Discord guild inventory lookup timed out; showing entitled servers:",e);
+      console.warn("Discord guild inventory lookup timed out; showing saved server names:",e);
       inventory={data:[],error:e};
     }
     const inventoryReady=!inventory.error;
     const guildMap=new Map((inventory.data||[]).map(g=>[String(g.server_id),g]));
-    rows.forEach(r=>{const g=guildMap.get(String(r.server_id));r.botGuild=g||null;if(g?.server_name)r.server_name=g.server_name;});
-    select.innerHTML='<option value="">관리할 서버 선택</option>'+rows.map(r=>'<option value="'+escapeHtml(r.server_id)+'" data-plan="'+(r.plan==="FREE"?"free":"paid")+'">'+escapeHtml(r.server_name||"Discord 서버")+' · '+(r.plan==="FREE"?"FREE":"유료")+(inventoryReady&&!r.botGuild?' · 봇 미참여':'')+'</option>').join("");
-    if(serverId&&rows.some(r=>String(r.server_id)===String(serverId)))select.value=serverId;
-    else{serverId=String(rows[0].server_id);select.value=serverId;}
-    serverPlan=select.selectedOptions[0]?.dataset?.plan||"none";
-    applyPlanRestrictions();
-    await loadServerData();
+    rows.forEach(r=>{
+      const g=guildMap.get(String(r.server_id));
+      r.botGuild=g||null;
+      if(g?.server_name)r.server_name=g.server_name;
+    });
+    const optionLabel=r=>{
+      const plan=r.plan==="FREE"?"FREE":r.plan==="none"?"":r.plan;
+      const state=r.expired?"기간 만료":r.requiresActivation?"이용 연결 필요":plan==="FREE"?"FREE":"유료";
+      const botState=inventoryReady&&!r.botGuild?" · 봇 미참여":"";
+      return escapeHtml(r.server_name||"Discord 서버")+" · "+state+botState;
+    };
+    select.innerHTML='<option value="">관리할 서버 선택</option>'+rows.map(r=>{
+      const disabled=!r.entitled||r.expired;
+      return '<option value="'+escapeHtml(r.server_id)+'" data-plan="'+(r.plan==="FREE"?"free":r.entitled?"paid":"none")+'" '+(disabled?'disabled':'')+'>'+optionLabel(r)+'</option>';
+    }).join("");
+    const selectable=rows.filter(r=>r.entitled&&!r.expired);
+    const previous=selectable.find(r=>String(r.server_id)===String(serverId));
+    const chosen=previous||selectable[0];
+    if(chosen){
+      serverId=String(chosen.server_id);
+      select.value=serverId;
+      serverPlan=chosen.plan==="FREE"?"free":"paid";
+      applyPlanRestrictions();
+      await loadServerData();
+    }else{
+      serverId="";serverPlan="none";select.value="";
+      applyPlanRestrictions();
+      $("#managed-server-info").textContent="목록에는 Discord 관리자 서버가 표시돼요. '이용 연결 필요' 또는 '기간 만료'로 표시된 서버는 무료 이용 시작에서 연결하거나 이용 기간을 확인해 주세요.";
+    }
   }
   function applyPlanRestrictions() {
     const free=serverPlan==="free";
