@@ -173,7 +173,7 @@
     });
     (paid.data||[]).forEach(r=>{
       if(!r.server_id)return;
-      const id=String(r.server_id),expired=!!r.expires_at&&new Date(r.expires_at).getTime()<=Date.now();
+      const id=String(r.server_id),expired=!r.expires_at||new Date(r.expires_at).getTime()<=Date.now();
       const existing=map.get(id);
       if(existing?.entitled&&!existing.expired)return;
       map.set(id,{...r,server_id:id,plan:r.plan||"유료",entitled:!expired,expired});
