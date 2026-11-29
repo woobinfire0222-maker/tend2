@@ -295,7 +295,7 @@
    window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue="";}});
   }catch(error){console.error("BLOCKS editor init failed",error);$("#blocklyDiv").innerHTML='<div class="bl-empty">'+window.BLOCKS.escape(error.message||"편집기를 불러오지 못했어요.")+'</div>';}
  }
- let tutorialStage=0;
+ let tutorialStage=0,tutorialZoomStage=-1;
  const tutorialPlan=[
   {title:"가상 코딩 실습",body:"실제 TEND BLOCKS 편집기와 같은 작업 공간이에요. 여기서 만든 블록은 저장되지 않고 실제 서버에도 적용되지 않아요.",start:true},
   {title:"이벤트 카테고리 열기",body:"왼쪽 카테고리에서 <b>이벤트</b>를 눌러 주세요. 자동화가 언제 시작될지 정하는 블록이 들어 있어요.",category:"이벤트"},
@@ -329,6 +329,7 @@
    @keyframes bl-guide-ripple{0%{transform:scale(.94);opacity:.8}100%{transform:scale(1.28);opacity:0}}
    @keyframes bl-guide-click{0%,100%{transform:translate(-5px,-5px) scale(1)}50%{transform:translate(-5px,-5px) scale(.82)}}
    body.tutorial-mode #blocks-save,body.tutorial-mode #blocks-enable{display:none!important}
+   body.tutorial-mode .bl-editor-app{transition:transform .48s cubic-bezier(.2,.8,.2,1);will-change:transform}
   `;
   document.head.append(style);document.body.classList.add("tutorial-mode");
   const ring=document.createElement("div");ring.className="bl-guide-ring";ring.hidden=true;
@@ -360,8 +361,13 @@
   }else if(step?.block){
    const fly=workspace.getFlyout?.()?.getWorkspace?.();const block=fly?.getAllBlocks(false).find(x=>x.type===step.block);target=block?.getSvgRoot?.();
   }
-  const ring=document.querySelector(".bl-guide-ring"),cursor=document.querySelector(".bl-guide-cursor"),card=document.querySelector(".bl-guide-card");if(!ring||!cursor||!card)return;
-  if(!target){ring.hidden=true;cursor.hidden=true;card.style.left="50%";card.style.top="auto";card.style.bottom="22px";card.style.transform="translateX(-50%)";card.style.setProperty("--arrow-left","50%");return;}
+  const ring=document.querySelector(".bl-guide-ring"),cursor=document.querySelector(".bl-guide-cursor"),card=document.querySelector(".bl-guide-card"),app=document.querySelector(".bl-editor-app");if(!ring||!cursor||!card)return;
+  if(!target){if(app){app.style.transform="";app.style.transformOrigin="";}tutorialZoomStage=-1;ring.hidden=true;cursor.hidden=true;card.style.left="50%";card.style.top="auto";card.style.bottom="22px";card.style.transform="translateX(-50%)";card.style.setProperty("--arrow-left","50%");return;}
+  if(tutorialZoomStage!==tutorialStage&&app){
+   app.style.transform="";const base=target.getBoundingClientRect(),baseApp=app.getBoundingClientRect();
+   app.style.transformOrigin=(base.left+base.width/2-baseApp.left)+"px "+(base.top+base.height/2-baseApp.top)+"px";
+   app.style.transform="scale(1.18)";tutorialZoomStage=tutorialStage;setTimeout(positionTutorialRing,520);return;
+  }
   const r=target.getBoundingClientRect();if(!r.width||!r.height){ring.hidden=true;cursor.hidden=true;return;}
   ring.hidden=false;cursor.hidden=false;
   const diameter=Math.max(74,Math.min(132,Math.max(r.width,r.height)+30));
