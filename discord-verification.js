@@ -1,9 +1,8 @@
 (() => {
   const cfg = window.TEND_CONFIG || {};
   if (!window.supabase || !cfg.supabaseUrl || !cfg.supabaseAnonKey) return;
-  const sb = window.TEND_SB || (window.TEND_SB = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-  }));
+  const sb = window.TEND_SB;
+  if (!sb) return;
   const $ = (selector) => document.querySelector(selector);
   const serverSelect = $("#managed-server-select");
   const form = $("#discord-verification-settings");
