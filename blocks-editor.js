@@ -1,6 +1,6 @@
 (() => {
  const $=s=>document.querySelector(s),sb=window.BLOCKS.sb;
- const params=new URLSearchParams(location.search),projectId=params.get("id");
+ const params=new URLSearchParams(location.search),projectId=params.get("id"),tutorialMode=params.get("tutorial")==="1";
  const nameInput=$("#blocks-project-name"),saveButton=$("#blocks-save"),enableButton=$("#blocks-enable");
  const definitions=[
   {type:"event_message_create",group:"이벤트",kind:"event",label:"새 메시지가 올라오면",fields:[{key:"channel_filter",label:"채널 제한",placeholder:"전체 채널",kind:"channel"}]},
@@ -185,7 +185,7 @@
    });
   }
   const keepFlyoutAtDefaultScale=()=>{const flyout=workspace.getFlyout?.();if(!flyout)return;if(typeof flyout.setScale==="function")flyout.setScale(1);else{const flyoutWorkspace=flyout.getWorkspace?.();if(flyoutWorkspace&&flyoutWorkspace.scale!==1)flyoutWorkspace.setScale(1);}};
-  workspace.addChangeListener(e=>{if(e.type==="viewport_change")requestAnimationFrame(keepFlyoutAtDefaultScale);if(e.isUiEvent||e.type==="ui")return;markDirty();$("#blocks-count").textContent=workspace.getAllBlocks(false).length+" / 50";});
+  workspace.addChangeListener(e=>{if(e.type==="viewport_change")requestAnimationFrame(keepFlyoutAtDefaultScale);if(e.isUiEvent||e.type==="ui")return;if(!tutorialMode)markDirty();$("#blocks-count").textContent=workspace.getAllBlocks(false).length+" / 50";if(tutorialMode)checkTutorialProgress();});
   requestAnimationFrame(keepFlyoutAtDefaultScale);
   $("#blocks-undo").addEventListener("click",()=>workspace.undo(false));
   $("#blocks-redo").addEventListener("click",()=>workspace.undo(true));
@@ -272,6 +272,13 @@
  }
  async function init(){
   try{
+   if(tutorialMode){
+    project={id:"tutorial-local-only",server_id:null,name:"튜토리얼 실습",project_data:{},version:1,is_enabled:false};
+    variables=[];signals=[];resources={channels:[],roles:[]};
+    nameInput.value="튜토리얼 실습";nameInput.readOnly=true;saveButton.hidden=true;enableButton.hidden=true;
+    $("#blocks-save-state").textContent="실습 모드 · 저장되지 않음";$("#blocks-editor-server").textContent="가상 서버 · 실제 서버와 연결되지 않음";$("#blocks-resource-state").textContent="가상 실습 환경";$("#blocks-refresh-resources").hidden=true;$("#blocks-run-logs").innerHTML='<div class="bl-empty">실습 모드에서는 실행 기록이 생성되지 않아요.</div>';
+    initBlockly();restoreProject({});refreshVariableDropdowns();setupManagers();setupTutorialGuide();return;
+   }
    user=await window.BLOCKS.requireTester("./blocks-editor.html?id="+encodeURIComponent(projectId||""));if(!user)return;
    if(!projectId)throw new Error("프로젝트 정보가 없어요. 대시보드에서 프로젝트를 열어 주세요.");
    const {data,error}=await sb.from("blocks_projects").select("*").eq("id",projectId).eq("owner_id",user.id).single();if(error)throw error;project=data;
@@ -287,6 +294,64 @@
    await loadLogs();
    window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue="";}});
   }catch(error){console.error("BLOCKS editor init failed",error);$("#blocklyDiv").innerHTML='<div class="bl-empty">'+window.BLOCKS.escape(error.message||"편집기를 불러오지 못했어요.")+'</div>';}
+ }
+ let tutorialStage=0;
+ const tutorialPlan=[
+  {title:"가상 코딩 실습",body:"실제 TEND BLOCKS 편집기와 같은 작업 공간이에요. 여기서 만든 블록은 저장되지 않고 실제 서버에도 적용되지 않아요.",start:true},
+  {title:"이벤트 카테고리 열기",body:"왼쪽 카테고리에서 <b>이벤트</b>를 눌러 주세요. 자동화가 언제 시작될지 정하는 블록이 들어 있어요.",category:"이벤트"},
+  {title:"시작 블록 배치하기",body:"목록에서 <b>새 메시지가 올라오면</b> 블록을 마우스로 끌어 작업 공간에 놓아 주세요.",block:"event_message_create"},
+  {title:"조건문 카테고리 열기",body:"이제 <b>조건문</b> 카테고리를 눌러 주세요. 특정 조건을 만족할 때만 동작하게 만들 거예요.",category:"조건문"},
+  {title:"만약 블록 배치하기",body:"<b>만약</b> 블록을 작업 공간으로 끌어온 뒤 이벤트 블록 아래에 연결해 주세요.",block:"control_if",connected:"next"},
+  {title:"조건 카테고리 열기",body:"<b>조건</b> 카테고리를 눌러 메시지 내용을 확인하는 블록을 찾아볼게요.",category:"조건"},
+  {title:"조건 블록 연결하기",body:"<b>메시지에 단어가 포함되면</b> 블록을 끌어와 만약 블록의 조건 칸에 연결해 주세요.",block:"condition_contains",connected:"condition"},
+  {title:"동작 카테고리 열기",body:"마지막으로 <b>동작</b> 카테고리를 눌러 봇이 할 일을 정해 볼게요.",category:"동작"},
+  {title:"메시지 보내기 배치하기",body:"<b>메시지 보내기</b> 블록을 끌어와 만약 블록 안쪽의 실행 칸에 연결해 주세요.",block:"action_send_message",connected:"do"},
+  {title:"실습 완료!",body:"잘했어요. 이벤트 → 조건 → 동작으로 이어지는 자동화 흐름을 직접 만들었어요. 이 실습은 저장되지 않으니 편하게 다시 해볼 수 있어요.",done:true}
+ ];
+ function setupTutorialGuide(){
+  const style=document.createElement("style");style.textContent=".bl-guide-ring{position:fixed;z-index:1201;border:3px solid #3978f6;border-radius:13px;box-shadow:0 0 0 9999px rgba(12,20,34,.48),0 0 0 7px rgba(57,120,246,.22),0 0 24px #3978f6;pointer-events:none;transition:all .18s ease;animation:bl-guide-pulse 1.5s infinite}.bl-guide-card{position:fixed;z-index:1202;left:50%;bottom:20px;transform:translateX(-50%);width:min(440px,calc(100vw - 28px));padding:16px 18px;background:#fff;color:#172033;border:1px solid #dce5f3;border-radius:16px;box-shadow:0 18px 60px #07152d40}.bl-guide-card small{font-size:10px;font-weight:850;letter-spacing:.08em;color:#3978f6}.bl-guide-card h3{font-size:16px;margin:7px 0}.bl-guide-card p{font-size:12px;line-height:1.7;color:#5c687a;margin:0}.bl-guide-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:12px}.bl-guide-actions button{border:1px solid #dce3ed;border-radius:8px;padding:8px 12px;background:#f7f9fc;color:#26344b;font-size:11px;font-weight:750;cursor:pointer}.bl-guide-actions button.primary{background:#356df3;color:#fff;border-color:#356df3}.bl-guide-status{margin-top:8px;font-size:10px;color:#8792a4}@keyframes bl-guide-pulse{50%{box-shadow:0 0 0 9999px rgba(12,20,34,.48),0 0 0 11px rgba(57,120,246,.12),0 0 28px #3978f6}}.bl-editor-page.tutorial-mode #blocks-save,.bl-editor-page.tutorial-mode #blocks-enable{display:none!important}";
+  style.id="blocks-tutorial-guide-style";document.head.append(style);document.body.classList.add("tutorial-mode");
+  const ring=document.createElement("div");ring.className="bl-guide-ring";ring.hidden=true;
+  const card=document.createElement("section");card.className="bl-guide-card";card.innerHTML='<small>TEND BLOCKS · INTERACTIVE TUTORIAL</small><h3></h3><p></p><div class="bl-guide-status"></div><div class="bl-guide-actions"><button type="button" data-guide-exit>나가기</button><button type="button" class="primary" data-guide-next>실습 시작</button></div>';
+  document.body.append(ring,card);
+  card.querySelector("[data-guide-next]").addEventListener("click",()=>{if(tutorialPlan[tutorialStage].done){workspace.clear();tutorialStage=0;renderTutorialGuide();}else if(tutorialStage===0){tutorialStage=1;renderTutorialGuide();}});
+  card.querySelector("[data-guide-exit]").addEventListener("click",()=>{location.href="./blocks-tutorial.html?overview=1";});
+  document.querySelector(".blocklyToolboxDiv")?.addEventListener("click",e=>{
+   const row=e.target.closest(".blocklyTreeRow,.blocklyToolboxCategory");if(!row)return;
+   const step=tutorialPlan[tutorialStage];if(step?.category&&row.textContent.trim().includes(step.category)){tutorialStage++;renderTutorialGuide();}
+  },true);
+  window.addEventListener("resize",positionTutorialRing);renderTutorialGuide();
+ }
+ function renderTutorialGuide(){
+  const step=tutorialPlan[tutorialStage],card=document.querySelector(".bl-guide-card");if(!step||!card)return;
+  card.querySelector("h3").textContent=step.title;card.querySelector("p").innerHTML=step.body;
+  card.querySelector(".bl-guide-status").textContent=step.done?"완료 · 저장되지 않는 가상 실습":"STEP "+tutorialStage+" / 8 · 안내에 따라 직접 조작해 보세요";
+  const next=card.querySelector("[data-guide-next]");next.hidden=!(step.start||step.done);next.textContent=step.done?"처음부터 다시":"실습 시작";
+  positionTutorialRing();if(step.block){setTimeout(positionTutorialRing,180);setTimeout(positionTutorialRing,600);}
+ }
+ function positionTutorialRing(){
+  const step=tutorialPlan[tutorialStage];let target=null;
+  if(step?.category){
+   const labels=[...document.querySelectorAll(".blocklyToolboxDiv .blocklyTreeLabel,.blocklyToolboxDiv .blocklyToolboxCategoryLabel")];const label=labels.find(x=>x.textContent.trim()===step.category);target=label?.closest(".blocklyTreeRow,.blocklyToolboxCategory")||label;
+  }else if(step?.block){
+   const fly=workspace.getFlyout?.()?.getWorkspace?.();const block=fly?.getAllBlocks(false).find(x=>x.type===step.block);target=block?.getSvgRoot?.();
+  }
+  const ring=document.querySelector(".bl-guide-ring");if(!ring)return;
+  if(!target){ring.hidden=true;return;}
+  const r=target.getBoundingClientRect();if(!r.width||!r.height){ring.hidden=true;return;}
+  ring.hidden=false;ring.style.left=(r.left-7)+"px";ring.style.top=(r.top-7)+"px";ring.style.width=(r.width+14)+"px";ring.style.height=(r.height+14)+"px";
+ }
+ function checkTutorialProgress(){
+  const step=tutorialPlan[tutorialStage];if(!step?.block)return;
+  const blocks=workspace.getAllBlocks(false),placed=blocks.find(b=>b.type===step.block);if(!placed)return;
+  if(!step.connected){tutorialStage++;renderTutorialGuide();return;}
+  if(step.connected==="next"){
+   const eventBlock=blocks.find(b=>b.type==="event_message_create");if(eventBlock?.getNextBlock()===placed){tutorialStage++;renderTutorialGuide();}
+  }else if(step.connected==="condition"){
+   const control=blocks.find(b=>b.type==="control_if");if(control?.getInputTargetBlock("CONDITION")===placed){tutorialStage++;renderTutorialGuide();}
+  }else if(step.connected==="do"){
+   const control=blocks.find(b=>b.type==="control_if");if(control?.getInputTargetBlock("DO")===placed){tutorialStage++;renderTutorialGuide();}
+  }
  }
  function setupManagers(){
   const overlay=document.createElement("div");
