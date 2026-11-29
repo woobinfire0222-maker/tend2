@@ -571,10 +571,17 @@
     if(type==="boolean") return '<label class="feature-editor-check"><input type="checkbox" id="'+id+'" data-setting-key="'+key+'" '+(value===true?"checked":"")+'><span>'+escapeHtml(label)+'</span></label>';
     if(type==="textarea") return '<label class="field"><span>'+escapeHtml(label)+'</span><textarea id="'+id+'" data-setting-key="'+key+'" rows="3">'+escapeHtml(Array.isArray(value)?value.join("\\n"):value??"")+'</textarea></label>';
     if(type==="list") return '<label class="field"><span>'+escapeHtml(label)+'</span><input id="'+id+'" data-setting-key="'+key+'" value="'+escapeHtml(Array.isArray(value)?value.join(", "):value??"")+'" placeholder="쉼표로 구분"></label>';
-    if(type==="channels:text"||type==="channel:text"||type==="channel:voice"||type==="category"){
-      const multi=type==="channels:text", categoryMode=type==="category";
+    if(type==="category"){
+      const categories=inventory.channels.filter(x=>channelKind(x.channel_type)==="category").sort((a,b)=>(a.position??0)-(b.position??0));
+      const selected=value==null?"":String(value);
+      const options=categories.map(x=>'<option value="'+escapeHtml(String(x.channel_id))+'" '+(selected===String(x.channel_id)?"selected":"")+'>'+escapeHtml(x.channel_name||"이름 없는 카테고리")+'</option>').join("");
+      const stale=selected&&!categories.some(x=>String(x.channel_id)===selected)?'<option value="'+escapeHtml(selected)+'" selected>기존 저장 항목 · '+escapeHtml(selected)+'</option>':"";
+      return '<label class="field"><span>'+escapeHtml(label)+'</span><select id="'+id+'" data-setting-key="'+key+'"><option value="">카테고리를 선택하세요</option>'+options+stale+'</select></label>';
+    }
+    if(type==="channels:text"||type==="channel:text"||type==="channel:voice"){
+      const multi=type==="channels:text";
       const selected=(multi?(Array.isArray(value)?value.map(String):typeof value==="string"?value.split(",").map(x=>x.trim()).filter(Boolean):[]):value?[String(value)]:[]);
-      const allowed=categoryMode?new Set(["category"]):type==="channel:voice"?new Set(["voice"]):new Set(["text","news","forum","media"]);
+      const allowed=type==="channel:voice"?new Set(["voice"]):new Set(["text","news","forum","media"]);
       const rows=inventory.channels.filter(x=>allowed.has(channelKind(x.channel_type)));
       const categories=inventory.channels.filter(x=>channelKind(x.channel_type)==="category").sort((a,b)=>(a.position??0)-(b.position??0));
       const byParent=new Map();
@@ -582,32 +589,23 @@
       const renderItem=x=>{
         const channelId=String(x.channel_id),kind=channelKind(x.channel_type);
         const icon=kind==="voice"?"◖":kind==="forum"?"▤":kind==="news"?"▣":kind==="media"?"▧":"#";
-        const labelText=(x.channel_name||"이름 없는 채널")+(x.can_send===false&&!categoryMode?" · 봇 권한 확인 필요":"");
-        return '<button type="button" class="channel-tree-item" data-tree-option="'+escapeHtml(channelId)+'" aria-selected="'+(selected.includes(channelId)?"true":"false")+'" '+(categoryMode?'disabled':'')+'><span class="tree-check">'+(selected.includes(channelId)?"✓":"")+'</span><span>'+icon+'</span><span>'+escapeHtml(labelText)+'</span></button>';
+        const labelText=(x.channel_name||"이름 없는 채널")+(x.can_send===false?" · 봇 권한 확인 필요":"");
+        return '<button type="button" class="channel-tree-item" data-tree-option="'+escapeHtml(channelId)+'" aria-selected="'+(selected.includes(channelId)?"true":"false")+'"><span class="tree-check">'+(selected.includes(channelId)?"✓":"")+'</span><span>'+icon+'</span><span>'+escapeHtml(labelText)+'</span></button>';
       };
       const renderGroup=(category,items,index)=>{
         const groupId=id+"-group-"+index;
         return '<section class="channel-tree-group"><button type="button" class="channel-tree-category" data-tree-toggle="'+groupId+'" aria-expanded="true"><span class="tree-chevron">›</span><span>▰</span><span>'+escapeHtml(category.channel_name||"이름 없는 카테고리")+'</span><span class="tree-count">'+items.length+'</span></button><div class="channel-tree-children" id="'+groupId+'">'+(items.length?items.map(renderItem).join(""):'<div class="channel-tree-empty">표시할 항목이 없습니다.</div>')+'</div></section>';
       };
       let tree="";
-      if(categoryMode){
-        tree=categories.map((cat,index)=>{
-          const childChannels=inventory.channels.filter(x=>String(x.parent_id||"")===String(cat.channel_id));
-          const chosen=selected.includes(String(cat.channel_id));
-          const groupId=id+"-category-"+index;
-          return '<section class="channel-tree-group"><button type="button" class="channel-tree-category" data-tree-toggle="'+groupId+'" aria-expanded="true"><span class="tree-chevron">›</span><span>▰</span><span>'+escapeHtml(cat.channel_name||"이름 없는 카테고리")+'</span><span class="tree-count">'+childChannels.length+'</span></button><div class="channel-tree-children" id="'+groupId+'"><button type="button" class="channel-tree-item" data-tree-option="'+escapeHtml(String(cat.channel_id))+'" aria-selected="'+(chosen?"true":"false")+'"><span class="tree-check">'+(chosen?"✓":"")+'</span><span>▰</span><span>이 카테고리 선택</span></button><div class="channel-tree-empty">포함된 채널: '+(childChannels.length?childChannels.map(x=>escapeHtml(x.channel_name||"이름 없는 채널")).join(" · "):"없음")+'</div></div></section>';
-        }).join("");
-      }else{
-        categories.forEach((cat,index)=>{const items=(byParent.get(String(cat.channel_id))||[]).sort((a,b)=>(a.position??0)-(b.position??0));tree+=renderGroup(cat,items,index);});
-        const uncategorized=(byParent.get("")||[]).sort((a,b)=>(a.position??0)-(b.position??0));
-        if(uncategorized.length)tree+='<section class="channel-tree-group"><button type="button" class="channel-tree-category" data-tree-toggle="'+id+'-uncategorized" aria-expanded="true"><span class="tree-chevron">›</span><span>▰</span><span>미분류 채널</span><span class="tree-count">'+uncategorized.length+'</span></button><div class="channel-tree-children" id="'+id+'-uncategorized">'+uncategorized.map(renderItem).join("")+'</div></section>';
-      }
+      categories.forEach((cat,index)=>{const items=(byParent.get(String(cat.channel_id))||[]).sort((a,b)=>(a.position??0)-(b.position??0));tree+=renderGroup(cat,items,index);});
+      const uncategorized=(byParent.get("")||[]).sort((a,b)=>(a.position??0)-(b.position??0));
+      if(uncategorized.length)tree+='<section class="channel-tree-group"><button type="button" class="channel-tree-category" data-tree-toggle="'+id+'-uncategorized" aria-expanded="true"><span class="tree-chevron">›</span><span>▰</span><span>미분류 채널</span><span class="tree-count">'+uncategorized.length+'</span></button><div class="channel-tree-children" id="'+id+'-uncategorized">'+uncategorized.map(renderItem).join("")+'</div></section>';
       const known=new Set(inventory.channels.map(x=>String(x.channel_id)));
       const stale=selected.filter(x=>!known.has(x));
       if(stale.length)tree+='<section class="channel-tree-group"><div class="channel-tree-category"><span>저장된 항목</span></div><div class="channel-tree-children">'+stale.map(x=>'<button type="button" class="channel-tree-item" data-tree-option="'+escapeHtml(x)+'" aria-selected="true"><span class="tree-check">✓</span><span>?</span><span>기존 저장 ID · '+escapeHtml(x)+'</span></button>').join("")+'</div></section>';
-      const placeholder=categoryMode?"카테고리를 선택하세요":type==="channel:voice"?"음성 채널을 선택하세요":"채널을 선택하세요";
+      const placeholder=type==="channel:voice"?"음성 채널을 선택하세요":"채널을 선택하세요";
       const selectedNames=selected.map(x=>{const found=inventory.channels.find(c=>String(c.channel_id)===x);return found?.channel_name||x;});
-      return '<label class="field"><span>'+escapeHtml(label)+'</span><input type="hidden" id="'+id+'" data-setting-key="'+key+'" data-channel-tree="'+(multi?"multiple":"single")+'" data-tree-category="'+(categoryMode?"true":"false")+'" value="'+escapeHtml(selected.join(","))+'"><div class="channel-tree" data-channel-tree-ui="'+id+'">'+(tree||'<div class="channel-tree-empty">표시할 항목이 없어요. Discord 정보 새로고침 후 다시 시도해 주세요.</div>')+'</div><small class="channel-tree-help">'+(selected.length?"선택됨: "+escapeHtml(selectedNames.join(", "))+". ":"")+placeholder+(multi?" · 여러 항목 선택 가능":"")+'</small></label>';
+      return '<label class="field"><span>'+escapeHtml(label)+'</span><input type="hidden" id="'+id+'" data-setting-key="'+key+'" data-channel-tree="'+(multi?"multiple":"single")+'" value="'+escapeHtml(selected.join(","))+'"><div class="channel-tree" data-channel-tree-ui="'+id+'">'+(tree||'<div class="channel-tree-empty">표시할 항목이 없어요. Discord 정보 새로고침 후 다시 시도해 주세요.</div>')+'</div><small class="channel-tree-help">'+(selected.length?"선택됨: "+escapeHtml(selectedNames.join(", "))+". ":"")+placeholder+(multi?" · 여러 항목 선택 가능":"")+'</small></label>';
     }
     if(type.startsWith("select:")) return '<label class="field"><span>'+escapeHtml(label)+'</span><select id="'+id+'" data-setting-key="'+key+'">'+type.slice(7).split(",").map(v=>'<option value="'+v+'" '+(String(value??"")===v?"selected":"")+'>'+v+'</option>').join("")+'</select></label>';
     return '<label class="field"><span>'+escapeHtml(label)+'</span><input id="'+id+'" data-setting-key="'+key+'" type="'+(type==="number"?"number":"text")+'" value="'+escapeHtml(value??"")+'"></label>';
