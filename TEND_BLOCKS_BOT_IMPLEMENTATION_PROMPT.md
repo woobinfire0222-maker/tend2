@@ -69,7 +69,7 @@ JSON 예시:
 - condition_has_role: fields.role_id 역할을 이벤트 멤버가 보유하는지 검사.
 - condition_starts_with: fields.text로 메시지가 시작하는지 검사.
 - condition_ends_with: fields.text로 메시지가 끝나는지 검사.
-- condition_equals: fields.text와 메시지가 정확히 일치하는지 검사.
+- condition_equals: 현재 이벤트의 message_content와 비교한다. 편집기에서 비교 문장을 값 소켓에 연결하면 node.values.TEXT를 먼저 평가하고, 연결이 없을 때만 node.fields.TEXT를 사용한다. 대소문자와 공백을 임의로 제거하지 않는 완전 일치 비교를 기본으로 한다. 비교 대상이 비어 있으면 false를 반환한다.
 - condition_channel_is: fields.channel_id와 현재 이벤트 채널 비교.
 - condition_has_attachment: fields.expected("true"/"false")와 첨부파일 존재 여부 비교.
 - condition_is_bot: fields.expected("true"/"false")와 작성자의 봇 여부 비교.
@@ -121,8 +121,12 @@ fields: emoji
 
 ### action_send_dm
 fields: content
-- 이벤트 사용자에게 DM 전송.
-- DM 실패는 해당 동작만 실패 처리하고 전체 봇에 영향 주지 않는다.
+- 편집기의 content 값 소켓에 연결된 블록은 node.values.CONTENT에 저장된다. 런타임은 values.CONTENT를 먼저 평가하고, 연결이 없을 때만 fields.CONTENT를 사용한다.
+- event_message_create / event_message_edit에서는 현재 메시지 작성자(member/user)에게 DM을 전송한다. 서버 이벤트에 유효한 작성자 정보가 없으면 실행하지 않고 실패 로그를 남긴다.
+- DM 내용의 값 블록(value_text, value_join, value_variable, value_user_name 등)을 정상 평가하고 변수 치환 결과를 사용한다.
+- 봇 자신의 메시지, 봇 계정 작성 이벤트는 기본적으로 자동화 트리거에서 제외한다.
+- DM 실패(사용자 DM 차단, 사용자와 공통 서버 없음, Discord 권한/API 오류)는 해당 동작만 실패 처리하고 전체 프로젝트·봇에 영향 주지 않는다.
+- 메시지 내용은 Discord DM 길이 제한을 검사하고 초과 시 안전하게 자르거나 해당 동작을 실패 처리한다. 허용 멘션은 기본 none으로 설정한다.
 
 ### action_set_nickname
 fields: nickname
@@ -591,3 +595,66 @@ TEND BLOCKS 편집기는 Google Blockly 엔진을 사용해 Entry·Scratch 계�
 - 모바일 편집기는 body.bl-editor-page height:100dvh / flex column / overflow hidden, 상단 헤더 flex:none, 앱 flex:1 min-height:0, main flex column, toolbar flex:none, workspace flex:1 min-height:0으로 배치한다. 98px 같은 고정 헤더 높이 계산 금지.
 - 테스트 해상도: 390×844, 360×740, 844×390, 768×1024, 1366×768, 1920×1080. 페이지 전체 세로 overflow 없이 workspace가 남은 높이를 채우고 Blockly 도구/줌/터치가 가려지지 않아야 한다.
 - 코드 적용, Supabase migration, 실제 봇 런타임 구현, DisHost 재시작, Discord 명령어 sync 테스트를 각각 구분해 보고한다. 봇 런타임이 적용되기 전에는 기능 완료라고 하지 않는다.
+
+
+## 필수 재현 시나리오: 메시지가 정확히 같으면 작성자에게 DM
+다음 블록 연결을 반드시 지원하고 실제 봇에서 테스트한다.
+
+시각적 연결:
+- 새 메시지가 올라오면
+  - 만약 [메시지가 정확히 일치하면 (텍스트 값: "안녕")] 이라면
+    - [작성자에게 DM 보내기 (텍스트 값: "안녕하세요! 메시지를 확인했어요.")]
+
+schema_version 2 예시:
+```json
+{
+  "schema_version": 2,
+  "variables": [],
+  "signals": [],
+  "roots": [
+    {
+      "id": "event-1",
+      "type": "event_message_create",
+      "fields": {"CHANNEL_FILTER": ""},
+      "values": {},
+      "next": {
+        "id": "if-1",
+        "type": "control_if",
+        "fields": {},
+        "values": {
+          "CONDITION": {
+            "id": "equals-1",
+            "type": "condition_equals",
+            "fields": {},
+            "values": {
+              "TEXT": {"id": "text-1", "type": "value_text", "fields": {"TEXT": "안녕"}, "values": {}}
+            }
+          }
+        },
+        "children": [
+          {
+            "id": "dm-1",
+            "type": "action_send_dm",
+            "fields": {},
+            "values": {
+              "CONTENT": {"id": "dm-text-1", "type": "value_text", "fields": {"TEXT": "안녕하세요! 메시지를 확인했어요."}, "values": {}}
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+런타임 필수 검사:
+1. event_message_create가 발생하면 message_content를 실행 컨텍스트에 넣는다.
+2. control_if의 values.CONDITION을 expression evaluator로 평가한다.
+3. condition_equals의 values.TEXT를 평가하고 message_content와 정확히 비교한다.
+4. true이면 children의 action_send_dm을 실행한다.
+5. action_send_dm의 values.CONTENT를 평가하고 이벤트 작성자에게 DM을 보낸다.
+6. false이면 DM을 보내지 않고 다음 statement로 진행한다.
+7. 테스트에서 실제 메시지 "안녕"은 DM 전송, "안녕하세요"는 미전송이어야 한다.
+8. 작성자가 DM을 받을 수 없는 상황에서도 다른 자동화와 봇 프로세스는 계속 정상 작동해야 한다.
+
+중요: condition_equals를 statement로 실행하거나 action_send_dm을 expression으로 평가하지 않는다. condition_equals는 Boolean expression이고 action_send_dm은 control_if.children 안의 statement다. node.values의 연결 블록을 무시하고 fields만 읽는 구현은 실패로 간주한다.
