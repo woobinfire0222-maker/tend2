@@ -315,7 +315,7 @@
   const card=document.createElement("section");card.className="bl-guide-card";card.innerHTML='<small>TEND BLOCKS · INTERACTIVE TUTORIAL</small><h3></h3><p></p><div class="bl-guide-status"></div><div class="bl-guide-actions"><button type="button" data-guide-exit>나가기</button><button type="button" class="primary" data-guide-next>실습 시작</button></div>';
   document.body.append(ring,card);
   card.querySelector("[data-guide-next]").addEventListener("click",()=>{if(tutorialPlan[tutorialStage].done){workspace.clear();tutorialStage=0;renderTutorialGuide();}else if(tutorialStage===0){tutorialStage=1;renderTutorialGuide();}});
-  card.querySelector("[data-guide-exit]").addEventListener("click",()=>{location.href="./blocks-tutorial.html?overview=1";});
+  card.querySelector("[data-guide-exit]").addEventListener("click",()=>{location.href="./blocks.html";});
   document.querySelector(".blocklyToolboxDiv")?.addEventListener("click",e=>{
    const row=e.target.closest(".blocklyTreeRow,.blocklyToolboxCategory");if(!row)return;
    const step=tutorialPlan[tutorialStage];if(step?.category&&row.textContent.trim().includes(step.category)){tutorialStage++;renderTutorialGuide();}
