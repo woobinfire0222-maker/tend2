@@ -309,11 +309,34 @@
   {title:"실습 완료!",body:"잘했어요. 이벤트 → 조건 → 동작으로 이어지는 자동화 흐름을 직접 만들었어요. 이 실습은 저장되지 않으니 편하게 다시 해볼 수 있어요.",done:true}
  ];
  function setupTutorialGuide(){
-  const style=document.createElement("style");style.textContent=".bl-guide-ring{position:fixed;z-index:1201;border:3px solid #3978f6;border-radius:13px;box-shadow:0 0 0 9999px rgba(12,20,34,.48),0 0 0 7px rgba(57,120,246,.22),0 0 24px #3978f6;pointer-events:none;transition:all .18s ease;animation:bl-guide-pulse 1.5s infinite}.bl-guide-card{position:fixed;z-index:1202;left:50%;bottom:20px;transform:translateX(-50%);width:min(440px,calc(100vw - 28px));padding:16px 18px;background:#fff;color:#172033;border:1px solid #dce5f3;border-radius:16px;box-shadow:0 18px 60px #07152d40}.bl-guide-card small{font-size:10px;font-weight:850;letter-spacing:.08em;color:#3978f6}.bl-guide-card h3{font-size:16px;margin:7px 0}.bl-guide-card p{font-size:12px;line-height:1.7;color:#5c687a;margin:0}.bl-guide-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:12px}.bl-guide-actions button{border:1px solid #dce3ed;border-radius:8px;padding:8px 12px;background:#f7f9fc;color:#26344b;font-size:11px;font-weight:750;cursor:pointer}.bl-guide-actions button.primary{background:#356df3;color:#fff;border-color:#356df3}.bl-guide-status{margin-top:8px;font-size:10px;color:#8792a4}@keyframes bl-guide-pulse{50%{box-shadow:0 0 0 9999px rgba(12,20,34,.48),0 0 0 11px rgba(57,120,246,.12),0 0 28px #3978f6}}.bl-editor-page.tutorial-mode #blocks-save,.bl-editor-page.tutorial-mode #blocks-enable{display:none!important}";
-  style.id="blocks-tutorial-guide-style";document.head.append(style);document.body.classList.add("tutorial-mode");
+  const style=document.createElement("style");
+  style.id="blocks-tutorial-guide-style";
+  style.textContent=`
+   .bl-guide-ring{position:fixed;z-index:1201;border:3px solid #3978f6;border-radius:50%;box-shadow:0 0 0 9999px rgba(8,16,31,.62),0 0 0 9px rgba(57,120,246,.2),0 0 28px #3978f6;pointer-events:none;transition:left .55s cubic-bezier(.2,.8,.2,1),top .55s cubic-bezier(.2,.8,.2,1),width .35s,height .35s,opacity .2s;animation:bl-guide-pulse 1.5s infinite;transform:scale(1.06)}
+   .bl-guide-ring:after{content:"";position:absolute;inset:-9px;border:1px solid rgba(57,120,246,.65);border-radius:50%;animation:bl-guide-ripple 1.7s infinite}
+   .bl-guide-cursor{position:fixed;z-index:1204;width:42px;height:48px;pointer-events:none;filter:drop-shadow(0 3px 5px #061a43aa);transition:left .58s cubic-bezier(.18,.8,.22,1),top .58s cubic-bezier(.18,.8,.22,1);transform:translate(-5px,-5px)}
+   .bl-guide-cursor svg{width:100%;height:100%;overflow:visible}
+   .bl-guide-cursor.clicking{animation:bl-guide-click .32s ease}
+   .bl-guide-card{position:fixed;z-index:1203;width:min(360px,calc(100vw - 28px));padding:14px 16px;background:#fff;color:#172033;border:1px solid #dce5f3;border-radius:15px;box-shadow:0 16px 48px #07152d55;transition:left .45s ease,top .45s ease,opacity .2s}
+   .bl-guide-card:after{content:"";position:absolute;left:var(--arrow-left,50%);bottom:-8px;width:14px;height:14px;background:#fff;border-right:1px solid #dce5f3;border-bottom:1px solid #dce5f3;transform:translateX(-50%) rotate(45deg)}
+   .bl-guide-card small{font-size:9px;font-weight:850;letter-spacing:.08em;color:#3978f6}
+   .bl-guide-card h3{font-size:15px;margin:6px 0}.bl-guide-card p{font-size:12px;line-height:1.65;color:#5c687a;margin:0}
+   .bl-guide-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:10px}
+   .bl-guide-actions button{border:1px solid #dce3ed;border-radius:8px;padding:8px 12px;background:#f7f9fc;color:#26344b;font-size:11px;font-weight:750;cursor:pointer}
+   .bl-guide-actions button.primary{background:#356df3;color:#fff;border-color:#356df3}
+   .bl-guide-status{margin-top:7px;font-size:10px;color:#8792a4}
+   @keyframes bl-guide-pulse{50%{box-shadow:0 0 0 9999px rgba(8,16,31,.62),0 0 0 13px rgba(57,120,246,.12),0 0 34px #3978f6}}
+   @keyframes bl-guide-ripple{0%{transform:scale(.94);opacity:.8}100%{transform:scale(1.28);opacity:0}}
+   @keyframes bl-guide-click{0%,100%{transform:translate(-5px,-5px) scale(1)}50%{transform:translate(-5px,-5px) scale(.82)}}
+   body.tutorial-mode #blocks-save,body.tutorial-mode #blocks-enable{display:none!important}
+  `;
+  document.head.append(style);document.body.classList.add("tutorial-mode");
   const ring=document.createElement("div");ring.className="bl-guide-ring";ring.hidden=true;
-  const card=document.createElement("section");card.className="bl-guide-card";card.innerHTML='<small>TEND BLOCKS · INTERACTIVE TUTORIAL</small><h3></h3><p></p><div class="bl-guide-status"></div><div class="bl-guide-actions"><button type="button" data-guide-exit>나가기</button><button type="button" class="primary" data-guide-next>실습 시작</button></div>';
-  document.body.append(ring,card);
+  const cursor=document.createElement("div");cursor.className="bl-guide-cursor";cursor.hidden=true;
+  cursor.innerHTML='<svg viewBox="0 0 40 48" aria-hidden="true"><path d="M5 3 L5 34 L13 27 L19 42 Q21 46 25 44 Q28 43 26 39 L22 29 L32 29 Q37 29 35 25 L5 3Z" fill="#ffffff" stroke="#174fc8" stroke-width="2.5" stroke-linejoin="round"/><path d="M8 8 L8 29 L13 24 L20 39" fill="none" stroke="#3978f6" stroke-width="1.5"/></svg>';
+  const card=document.createElement("section");card.className="bl-guide-card";
+  card.innerHTML='<small>TEND BLOCKS · INTERACTIVE TUTORIAL</small><h3></h3><p></p><div class="bl-guide-status"></div><div class="bl-guide-actions"><button type="button" data-guide-exit>나가기</button><button type="button" class="primary" data-guide-next>실습 시작</button></div>';
+  document.body.append(ring,cursor,card);
   card.querySelector("[data-guide-next]").addEventListener("click",()=>{if(tutorialPlan[tutorialStage].done){workspace.clear();tutorialStage=0;renderTutorialGuide();}else if(tutorialStage===0){tutorialStage=1;renderTutorialGuide();}});
   card.querySelector("[data-guide-exit]").addEventListener("click",()=>{location.href="./blocks.html";});
   document.querySelector(".blocklyToolboxDiv")?.addEventListener("click",e=>{
@@ -325,21 +348,32 @@
  function renderTutorialGuide(){
   const step=tutorialPlan[tutorialStage],card=document.querySelector(".bl-guide-card");if(!step||!card)return;
   card.querySelector("h3").textContent=step.title;card.querySelector("p").innerHTML=step.body;
-  card.querySelector(".bl-guide-status").textContent=step.done?"완료 · 저장되지 않는 가상 실습":"STEP "+tutorialStage+" / 8 · 안내에 따라 직접 조작해 보세요";
+  card.querySelector(".bl-guide-status").textContent=step.done?"완료 · 저장되지 않는 가상 실습":"STEP "+tutorialStage+" / 8 · 파란색 표시를 따라 조작해 보세요";
   const next=card.querySelector("[data-guide-next]");next.hidden=!(step.start||step.done);next.textContent=step.done?"처음부터 다시":"실습 시작";
   positionTutorialRing();if(step.block){setTimeout(positionTutorialRing,180);setTimeout(positionTutorialRing,600);}
  }
  function positionTutorialRing(){
   const step=tutorialPlan[tutorialStage];let target=null;
   if(step?.category){
-   const labels=[...document.querySelectorAll(".blocklyToolboxDiv .blocklyTreeLabel,.blocklyToolboxDiv .blocklyToolboxCategoryLabel")];const label=labels.find(x=>x.textContent.trim()===step.category);target=label?.closest(".blocklyTreeRow,.blocklyToolboxCategory")||label;
+   const labels=[...document.querySelectorAll(".blocklyToolboxDiv .blocklyTreeLabel,.blocklyToolboxDiv .blocklyToolboxCategoryLabel")];
+   const label=labels.find(x=>x.textContent.trim()===step.category);target=label?.closest(".blocklyTreeRow,.blocklyToolboxCategory")||label;
   }else if(step?.block){
    const fly=workspace.getFlyout?.()?.getWorkspace?.();const block=fly?.getAllBlocks(false).find(x=>x.type===step.block);target=block?.getSvgRoot?.();
   }
-  const ring=document.querySelector(".bl-guide-ring");if(!ring)return;
-  if(!target){ring.hidden=true;return;}
-  const r=target.getBoundingClientRect();if(!r.width||!r.height){ring.hidden=true;return;}
-  ring.hidden=false;ring.style.left=(r.left-7)+"px";ring.style.top=(r.top-7)+"px";ring.style.width=(r.width+14)+"px";ring.style.height=(r.height+14)+"px";
+  const ring=document.querySelector(".bl-guide-ring"),cursor=document.querySelector(".bl-guide-cursor"),card=document.querySelector(".bl-guide-card");if(!ring||!cursor||!card)return;
+  if(!target){ring.hidden=true;cursor.hidden=true;card.style.left="50%";card.style.top="auto";card.style.bottom="22px";card.style.transform="translateX(-50%)";card.style.setProperty("--arrow-left","50%");return;}
+  const r=target.getBoundingClientRect();if(!r.width||!r.height){ring.hidden=true;cursor.hidden=true;return;}
+  ring.hidden=false;cursor.hidden=false;
+  const diameter=Math.max(74,Math.min(132,Math.max(r.width,r.height)+30));
+  const cx=r.left+r.width/2,cy=r.top+r.height/2;
+  ring.style.left=(cx-diameter/2)+"px";ring.style.top=(cy-diameter/2)+"px";ring.style.width=diameter+"px";ring.style.height=diameter+"px";
+  cursor.style.left=(cx+diameter*.24)+"px";cursor.style.top=(cy+diameter*.18)+"px";
+  const cardWidth=Math.min(360,window.innerWidth-28),cardLeft=Math.max(14,Math.min(window.innerWidth-cardWidth-14,cx-cardWidth/2));
+  const cardTop=Math.max(14,cy-diameter/2-150);
+  card.style.left=cardLeft+"px";card.style.top=cardTop+"px";card.style.bottom="auto";card.style.transform="none";
+  card.style.setProperty("--arrow-left",Math.max(18,Math.min(cardWidth-18,cx-cardLeft))+"px");
+  cursor.classList.remove("clicking");void cursor.offsetWidth;cursor.classList.add("clicking");
+  if(step.block&&target.scrollIntoView)target.scrollIntoView({block:"nearest",inline:"nearest",behavior:"smooth"});
  }
  function checkTutorialProgress(){
   const step=tutorialPlan[tutorialStage];if(!step?.block)return;
