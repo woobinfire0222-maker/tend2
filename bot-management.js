@@ -361,7 +361,7 @@
     }
     const guild=g.data,channels=c.data||[],roles=r.data||[];
     if(!guild){root.innerHTML='<div class="empty">아직 동기화된 정보가 없어요. 위의 Discord 정보 새로고침을 눌러 주세요.</div>';return;}
-    const types={"0":"텍스트","2":"음성","4":"카테고리","5":"공지 채널","13":"스테이지","15":"포럼","16":"미디어"};
+    const types={"0":"텍스트","text":"텍스트","2":"음성","voice":"음성","4":"카테고리","category":"카테고리","5":"공지 채널","news":"공지 채널","13":"스테이지","stage":"스테이지","15":"포럼","forum":"포럼","16":"미디어","media":"미디어","thread":"스레드"};
     const stats=[
       ["멤버",Number(guild.approximate_member_count||0).toLocaleString("ko-KR")],
       ["온라인",Number(guild.approximate_presence_count||0).toLocaleString("ko-KR")],
@@ -553,6 +553,11 @@
     server_backup:[["backup_channel_id","백업 알림 채널","channel:text"],["include_roles","역할 구조 포함","boolean"],["include_channels","채널 구조 포함","boolean"],["include_permissions","권한 설정 포함","boolean"],["schedule_hours","자동 백업 주기(시간, 0=끔)","number"]],
     honeypot:[["alert_channel_id","차단 알림 채널 ID (선택)","text"],["exempt_role_ids","차단 제외 역할 ID (쉼표 구분)","list"],["ban_reason","영구 차단 사유","textarea"],["delete_message","감지 메시지 삭제","boolean"]]
   };
+  function channelKind(value) {
+    const raw=String(value??"").toLowerCase();
+    const map={"0":"text","2":"voice","4":"category","5":"news","13":"stage","15":"forum","16":"media"};
+    return map[raw]||raw;
+  }
   function featureFieldHtml(featureKey, field, settings, inventory) {
     const [key,label,type]=field, value=settings[key];
     const id="feature-field-"+featureKey+"-"+key;
@@ -564,11 +569,11 @@
       const selected=(multi?(Array.isArray(value)?value.map(String):typeof value==="string"?value.split(",").map(x=>x.trim()).filter(Boolean):[]):value?[String(value)]:[]);
       let options=[];
       if(type==="category"){
-        options=inventory.channels.filter(x=>String(x.channel_type)==="4").map(x=>({id:String(x.channel_id),name:x.channel_name||"이름 없는 카테고리"}));
+        options=inventory.channels.filter(x=>channelKind(x.channel_type)==="category").map(x=>({id:String(x.channel_id),name:x.channel_name||"이름 없는 카테고리"}));
       }else{
-        const allowed=type==="channel:voice"?new Set(["2"]):new Set(["0","5","15","16"]);
-        const cats=new Map(inventory.channels.filter(x=>String(x.channel_type)==="4").map(x=>[String(x.channel_id),x.channel_name||"카테고리"]));
-        options=inventory.channels.filter(x=>allowed.has(String(x.channel_type))).map(x=>({id:String(x.channel_id),name:(cats.has(String(x.parent_id))?cats.get(String(x.parent_id))+" / ":"")+(type==="channel:voice"?"🔊 ":"# ")+(x.channel_name||"이름 없는 채널")+(x.can_send===false?" · 봇 권한 확인 필요":"")}));
+        const allowed=type==="channel:voice"?new Set(["voice"]):new Set(["text","news","forum","media"]);
+        const cats=new Map(inventory.channels.filter(x=>channelKind(x.channel_type)==="category").map(x=>[String(x.channel_id),x.channel_name||"카테고리"]));
+        options=inventory.channels.filter(x=>allowed.has(channelKind(x.channel_type))).map(x=>({id:String(x.channel_id),name:(cats.has(String(x.parent_id))?cats.get(String(x.parent_id))+" / ":"")+(type==="channel:voice"?"🔊 ":"# ")+(x.channel_name||"이름 없는 채널")+(x.can_send===false?" · 봇 권한 확인 필요":"")}));
       }
       const available=new Set(options.map(x=>x.id));
       selected.filter(x=>!available.has(x)).forEach(x=>options.unshift({id:x,name:"저장된 항목 · "+x}));
