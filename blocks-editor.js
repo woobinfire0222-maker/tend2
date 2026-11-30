@@ -304,9 +304,9 @@
   {title:"조건문 카테고리 열기",body:"이제 <b>조건문</b> 카테고리를 눌러 주세요. 특정 조건을 만족할 때만 동작하게 만들 거예요.",category:"조건문"},
   {title:"만약 블록 배치하기",body:"왼쪽의 <b>만약</b> 블록을 오른쪽으로 끌어와, 이미 놓은 <b>새 메시지가 올라오면</b> 블록 바로 아래 연결 부분에 붙여 주세요. 파란 점선으로 표시한 블록 근처에 연결하면 돼요.",block:"control_if",connected:"next",drop:"event"},
   {title:"조건 카테고리 열기",body:"<b>조건</b> 카테고리를 눌러 메시지 내용을 확인하는 블록을 찾아볼게요.",category:"조건"},
-  {title:"조건 블록 연결하기",body:"왼쪽의 <b>메시지에 단어가 포함되면</b> 블록을 끌어와 오른쪽 <b>만약 블록의 조건 입력칸</b>에 연결해 주세요. 만약 블록 위쪽의 조건 자리로 가져가면 돼요.",block:"condition_contains",connected:"condition",drop:"control"},
+  {title:"조건 블록 연결하기",body:"왼쪽의 <b>메시지에 단어가 포함되면</b> 블록을 끌어와 오른쪽 <b>만약 블록의 조건 입력칸</b>에 연결해 주세요. 만약 블록 위쪽의 조건 자리로 가져가면 돼요.",block:"condition_contains",connected:"condition",drop:"condition"},
   {title:"동작 카테고리 열기",body:"마지막으로 <b>동작</b> 카테고리를 눌러 봇이 할 일을 정해 볼게요.",category:"동작"},
-  {title:"메시지 보내기 배치하기",body:"왼쪽의 <b>메시지 보내기</b> 블록을 끌어와 오른쪽 <b>만약 블록 안쪽의 실행 영역</b>에 연결해 주세요. 조건이 참일 때 실행되는 안쪽 공간이에요.",block:"action_send_message",connected:"do",drop:"control"},
+  {title:"메시지 보내기 배치하기",body:"왼쪽의 <b>메시지 보내기</b> 블록을 끌어와 오른쪽 <b>만약 블록 안쪽의 실행 영역</b>에 연결해 주세요. 조건이 참일 때 실행되는 안쪽 공간이에요.",block:"action_send_message",connected:"do",drop:"do"},
   {title:"실습 완료!",body:"잘했어요. 이벤트 → 조건 → 동작으로 이어지는 자동화 흐름을 직접 만들었어요. 이 실습은 저장되지 않으니 편하게 다시 해볼 수 있어요.",done:true}
  ];
  function setupTutorialGuide(){
@@ -391,20 +391,49 @@
   const pad=3;
   const left=r.left-pad,top=r.top-pad,width=r.width+pad*2,height=r.height+pad*2;
   ring.style.left=left+"px";ring.style.top=top+"px";ring.style.width=width+"px";ring.style.height=height+"px";
-  let dropTarget=null;
-  if(step.drop==="workspace")dropTarget=document.querySelector("#blocks-workspace");
-  else if(step.drop==="event")dropTarget=workspace.getAllBlocks(false).find(b=>b.type==="event_message_create")?.getSvgRoot?.();
-  else if(step.drop==="control")dropTarget=workspace.getAllBlocks(false).find(b=>b.type==="control_if")?.getSvgRoot?.();
-  if(dropTarget){const d=dropTarget.getBoundingClientRect();dropRing.hidden=false;dropRing.style.left=(d.left-5)+"px";dropRing.style.top=(d.top-5)+"px";dropRing.style.width=(d.width+10)+"px";dropRing.style.height=(d.height+10)+"px";}else dropRing.hidden=true;
-  const cx=r.left+r.width/2,cy=r.top+r.height/2;
-  const cardWidth=Math.min(360,window.innerWidth-28),cardLeft=Math.max(14,Math.min(window.innerWidth-cardWidth-14,cx-cardWidth/2));
-  const cardHeight=card.getBoundingClientRect().height||132;
-  const belowTop=top+height+14;
-  const placeBelow=belowTop+cardHeight<=window.innerHeight-12;
-  const cardTop=placeBelow?belowTop:Math.max(12,top-cardHeight-14);
-  card.style.left=cardLeft+"px";card.style.top=cardTop+"px";card.style.bottom="auto";card.style.transform="none";
-  card.classList.toggle("bl-guide-card-below",placeBelow);
-  card.style.setProperty("--arrow-left",Math.max(18,Math.min(cardWidth-18,cx-cardLeft))+"px");
+  let dropRect=null;
+  const allBlocks=workspace.getAllBlocks(false);
+  const eventBlock=allBlocks.find(b=>b.type==="event_message_create");
+  const controlBlock=allBlocks.find(b=>b.type==="control_if");
+  let dropConnection=null;
+  if(step.drop==="workspace"){
+   const area=document.querySelector("#blocks-workspace")?.getBoundingClientRect();
+   if(area&&area.width&&area.height){
+    const w=Math.min(240,Math.max(180,area.width*.34)),h=76;
+    dropRect={left:area.left+area.width*.53-w/2,top:area.top+area.height*.48-h/2,width:w,height:h};
+   }
+  }else if(step.drop==="event")dropConnection=eventBlock?.nextConnection;
+  else if(step.drop==="condition")dropConnection=controlBlock?.getInput("CONDITION")?.connection;
+  else if(step.drop==="do")dropConnection=controlBlock?.getInput("DO")?.connection;
+  if(dropConnection&&Number.isFinite(dropConnection.x)&&Number.isFinite(dropConnection.y)){
+   const canvas=workspace.getCanvas(),svg=canvas?.ownerSVGElement;
+   const matrix=canvas?.getScreenCTM?.();
+   if(svg&&matrix){
+    const point=svg.createSVGPoint();point.x=dropConnection.x;point.y=dropConnection.y;
+    const screen=point.matrixTransform(matrix);
+    dropRect={left:screen.x-24,top:screen.y-17,width:48,height:34};
+   }
+  }
+  if(dropRect){
+   dropRing.hidden=false;
+   dropRing.style.left=dropRect.left+"px";dropRing.style.top=dropRect.top+"px";
+   dropRing.style.width=dropRect.width+"px";dropRing.style.height=dropRect.height+"px";
+  }else dropRing.hidden=true;
+  const cardWidth=Math.min(360,window.innerWidth-28),cardHeight=card.getBoundingClientRect().height||150,margin=14;
+  const candidates=[
+   {left:margin,top:margin},{left:window.innerWidth-cardWidth-margin,top:margin},
+   {left:margin,top:window.innerHeight-cardHeight-margin},
+   {left:window.innerWidth-cardWidth-margin,top:window.innerHeight-cardHeight-margin}
+  ];
+  const avoid=[{left:r.left-8,top:r.top-8,right:r.right+8,bottom:r.bottom+8}];
+  if(dropRect)avoid.push({left:dropRect.left-12,top:dropRect.top-12,right:dropRect.left+dropRect.width+12,bottom:dropRect.top+dropRect.height+12});
+  const overlap=(a,b)=>Math.max(0,Math.min(a.left+cardWidth,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.top+cardHeight,b.bottom)-Math.max(a.top,b.top));
+  candidates.forEach(c=>{c.top=Math.max(margin,Math.min(window.innerHeight-cardHeight-margin,c.top));c.score=avoid.reduce((sum,b)=>sum+overlap(c,b),0);});
+  candidates.sort((a,b)=>a.score-b.score);
+  const chosen=candidates[0];
+  card.style.left=chosen.left+"px";card.style.top=chosen.top+"px";card.style.bottom="auto";card.style.transform="none";
+  card.classList.remove("bl-guide-card-below");
+  card.style.setProperty("--arrow-left",Math.max(18,Math.min(cardWidth-18,(r.left+r.width/2)-chosen.left))+"px");
   if(step.block&&target.scrollIntoView)target.scrollIntoView({block:"nearest",inline:"nearest",behavior:"smooth"});
  }
  function checkTutorialProgress(){
