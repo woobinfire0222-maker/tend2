@@ -314,8 +314,9 @@
   style.textContent=`
    .bl-guide-ring{position:fixed;z-index:1201;border:3px solid #3978f6;border-radius:50%;box-shadow:0 0 0 9999px rgba(8,16,31,.62),0 0 0 9px rgba(57,120,246,.2),0 0 28px #3978f6;pointer-events:none;transition:left .55s cubic-bezier(.2,.8,.2,1),top .55s cubic-bezier(.2,.8,.2,1),width .35s,height .35s,opacity .2s;animation:bl-guide-pulse 1.5s infinite;transform:scale(1.06)}
    .bl-guide-ring:after{content:"";position:absolute;inset:-9px;border:1px solid rgba(57,120,246,.65);border-radius:50%;animation:bl-guide-ripple 1.7s infinite}
-   .bl-guide-card{position:fixed;z-index:1203;width:min(360px,calc(100vw - 28px));padding:14px 16px;background:#fff;color:#172033;border:1px solid #dce5f3;border-radius:15px;box-shadow:0 16px 48px #07152d55;transition:left .45s ease,top .45s ease,opacity .2s;pointer-events:none}
-   .bl-guide-card:after{content:"";position:absolute;left:var(--arrow-left,50%);bottom:-8px;width:14px;height:14px;background:#fff;border-right:1px solid #dce5f3;border-bottom:1px solid #dce5f3;transform:translateX(-50%) rotate(45deg)}
+   .bl-guide-card{position:fixed;z-index:19;width:min(360px,calc(100vw - 28px));padding:14px 16px;background:#fff;color:#172033;border:1px solid #dce5f3;border-radius:15px;box-shadow:0 16px 48px #07152d55;transition:left .45s ease,top .45s ease,opacity .2s;pointer-events:none}
+   .bl-guide-card:after{content:"";position:absolute;left:var(--arrow-left,50%);top:-8px;width:14px;height:14px;background:#fff;border-left:1px solid #dce5f3;border-top:1px solid #dce5f3;transform:translateX(-50%) rotate(45deg)}
+   .bl-guide-card:not(.bl-guide-card-below):after{top:auto;bottom:-8px;border:0;border-right:1px solid #dce5f3;border-bottom:1px solid #dce5f3}
    .bl-guide-card small{font-size:9px;font-weight:850;letter-spacing:.08em;color:#3978f6}
    .bl-guide-card h3{font-size:15px;margin:6px 0}.bl-guide-card p{font-size:12px;line-height:1.65;color:#5c687a;margin:0}
    .bl-guide-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:10px}
@@ -393,8 +394,12 @@
   const cx=r.left+r.width/2,cy=r.top+r.height/2;
   ring.style.left=(cx-diameter/2)+"px";ring.style.top=(cy-diameter/2)+"px";ring.style.width=diameter+"px";ring.style.height=diameter+"px";
   const cardWidth=Math.min(360,window.innerWidth-28),cardLeft=Math.max(14,Math.min(window.innerWidth-cardWidth-14,cx-cardWidth/2));
-  const cardTop=Math.max(14,cy-diameter/2-150);
+  const cardHeight=card.getBoundingClientRect().height||132;
+  const belowTop=cy+diameter/2+16;
+  const placeBelow=belowTop+cardHeight<=window.innerHeight-12;
+  const cardTop=placeBelow?belowTop:Math.max(12,cy-diameter/2-cardHeight-16);
   card.style.left=cardLeft+"px";card.style.top=cardTop+"px";card.style.bottom="auto";card.style.transform="none";
+  card.classList.toggle("bl-guide-card-below",placeBelow);
   card.style.setProperty("--arrow-left",Math.max(18,Math.min(cardWidth-18,cx-cardLeft))+"px");
   if(step.block&&target.scrollIntoView)target.scrollIntoView({block:"nearest",inline:"nearest",behavior:"smooth"});
  }
