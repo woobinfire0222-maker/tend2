@@ -184,9 +184,10 @@
     valuesCategoryFound:!!valueDiv
    });
   }
-  const keepFlyoutAtDefaultScale=()=>{const flyout=workspace.getFlyout?.();if(!flyout)return;const flyoutWorkspace=flyout.getWorkspace?.();if(flyoutWorkspace&&Math.abs((flyoutWorkspace.scale||1)-1)>.001)flyoutWorkspace.setScale(1);if(typeof flyout.setScale==="function"&&Math.abs((flyout.getWorkspace?.()?.scale||1)-1)>.001)flyout.setScale(1);};
-  workspace.addChangeListener(e=>{if(e.type==="viewport_change"){requestAnimationFrame(()=>requestAnimationFrame(keepFlyoutAtDefaultScale));}if(e.isUiEvent||e.type==="ui")return;if(!tutorialMode)markDirty();$("#blocks-count").textContent=workspace.getAllBlocks(false).length+" / 50";if(tutorialMode)checkTutorialProgress();});
-  requestAnimationFrame(keepFlyoutAtDefaultScale);
+  const lockFlyoutScale=()=>{const flyout=workspace.getFlyout?.();if(!flyout)return;const flyoutWorkspace=flyout.getWorkspace?.();if(typeof flyout.setScale==="function"&&!flyout.__tendScaleLocked){const originalFlyoutSetScale=flyout.setScale.bind(flyout);flyout.setScale=()=>originalFlyoutSetScale(1);flyout.__tendScaleLocked=true;}if(flyoutWorkspace&&typeof flyoutWorkspace.setScale==="function"&&!flyoutWorkspace.__tendScaleLocked){const originalWorkspaceSetScale=flyoutWorkspace.setScale.bind(flyoutWorkspace);flyoutWorkspace.setScale=()=>originalWorkspaceSetScale(1);flyoutWorkspace.__tendScaleLocked=true;}flyoutWorkspace?.setScale?.(1);};
+  lockFlyoutScale();
+  workspace.addChangeListener(e=>{if(e.type==="viewport_change")lockFlyoutScale();if(e.isUiEvent||e.type==="ui")return;if(!tutorialMode)markDirty();$("#blocks-count").textContent=workspace.getAllBlocks(false).length+" / 50";if(tutorialMode)checkTutorialProgress();});
+  requestAnimationFrame(lockFlyoutScale);
   $("#blocks-undo").addEventListener("click",()=>workspace.undo(false));
   $("#blocks-redo").addEventListener("click",()=>workspace.undo(true));
   $("#blocks-cleanup").addEventListener("click",()=>workspace.cleanUp());
@@ -299,13 +300,13 @@
  const tutorialPlan=[
   {title:"가상 코딩 실습",body:"실제 TEND BLOCKS 편집기와 같은 작업 공간이에요. 여기서 만든 블록은 저장되지 않고 실제 서버에도 적용되지 않아요.",start:true},
   {title:"이벤트 카테고리 열기",body:"왼쪽 카테고리에서 <b>이벤트</b>를 눌러 주세요. 자동화가 언제 시작될지 정하는 블록이 들어 있어요.",category:"이벤트"},
-  {title:"시작 블록 배치하기",body:"목록에서 <b>새 메시지가 올라오면</b> 블록을 마우스로 끌어 작업 공간에 놓아 주세요.",block:"event_message_create"},
+  {title:"시작 블록 배치하기",body:"왼쪽 목록의 <b>새 메시지가 올라오면</b> 블록을 잡고, 오른쪽의 <b>넓은 작업 공간</b> 안 빈 곳으로 끌어다 놓으세요. 파란 점선이 놓을 위치예요.",block:"event_message_create",drop:"workspace"},
   {title:"조건문 카테고리 열기",body:"이제 <b>조건문</b> 카테고리를 눌러 주세요. 특정 조건을 만족할 때만 동작하게 만들 거예요.",category:"조건문"},
-  {title:"만약 블록 배치하기",body:"<b>만약</b> 블록을 작업 공간으로 끌어온 뒤 이벤트 블록 아래에 연결해 주세요.",block:"control_if",connected:"next"},
+  {title:"만약 블록 배치하기",body:"왼쪽의 <b>만약</b> 블록을 오른쪽으로 끌어와, 이미 놓은 <b>새 메시지가 올라오면</b> 블록 바로 아래 연결 부분에 붙여 주세요. 파란 점선으로 표시한 블록 근처에 연결하면 돼요.",block:"control_if",connected:"next",drop:"event"},
   {title:"조건 카테고리 열기",body:"<b>조건</b> 카테고리를 눌러 메시지 내용을 확인하는 블록을 찾아볼게요.",category:"조건"},
-  {title:"조건 블록 연결하기",body:"<b>메시지에 단어가 포함되면</b> 블록을 끌어와 만약 블록의 조건 칸에 연결해 주세요.",block:"condition_contains",connected:"condition"},
+  {title:"조건 블록 연결하기",body:"왼쪽의 <b>메시지에 단어가 포함되면</b> 블록을 끌어와 오른쪽 <b>만약 블록의 조건 입력칸</b>에 연결해 주세요. 만약 블록 위쪽의 조건 자리로 가져가면 돼요.",block:"condition_contains",connected:"condition",drop:"control"},
   {title:"동작 카테고리 열기",body:"마지막으로 <b>동작</b> 카테고리를 눌러 봇이 할 일을 정해 볼게요.",category:"동작"},
-  {title:"메시지 보내기 배치하기",body:"<b>메시지 보내기</b> 블록을 끌어와 만약 블록 안쪽의 실행 칸에 연결해 주세요.",block:"action_send_message",connected:"do"},
+  {title:"메시지 보내기 배치하기",body:"왼쪽의 <b>메시지 보내기</b> 블록을 끌어와 오른쪽 <b>만약 블록 안쪽의 실행 영역</b>에 연결해 주세요. 조건이 참일 때 실행되는 안쪽 공간이에요.",block:"action_send_message",connected:"do",drop:"control"},
   {title:"실습 완료!",body:"잘했어요. 이벤트 → 조건 → 동작으로 이어지는 자동화 흐름을 직접 만들었어요. 이 실습은 저장되지 않으니 편하게 다시 해볼 수 있어요.",done:true}
  ];
  function setupTutorialGuide(){
@@ -313,6 +314,7 @@
   style.id="blocks-tutorial-guide-style";
   style.textContent=`
    .bl-guide-ring{position:fixed;z-index:1201;border:3px solid #3978f6;border-radius:8px;box-shadow:0 0 0 9999px rgba(8,16,31,.58),0 0 0 3px rgba(57,120,246,.22),0 0 20px rgba(57,120,246,.8);pointer-events:none;transition:left .2s ease,top .2s ease,width .2s ease,height .2s ease}
+   .bl-guide-drop-ring{position:fixed;z-index:1200;border:2px dashed #16a5ff;border-radius:12px;background:rgba(57,120,246,.06);box-shadow:0 0 0 3px rgba(57,120,246,.12);pointer-events:none;transition:left .2s ease,top .2s ease,width .2s ease,height .2s ease}
    .bl-guide-card{position:fixed;z-index:1203;width:min(360px,calc(100vw - 28px));padding:14px 16px;background:#fff;color:#172033;border:1px solid #dce5f3;border-radius:15px;box-shadow:0 16px 48px #07152d55;transition:left .45s ease,top .45s ease,opacity .2s;pointer-events:none}
    .bl-guide-card:after{content:"";position:absolute;left:var(--arrow-left,50%);top:-8px;width:14px;height:14px;background:#fff;border-left:1px solid #dce5f3;border-top:1px solid #dce5f3;transform:translateX(-50%) rotate(45deg)}
    .bl-guide-card:not(.bl-guide-card-below):after{top:auto;bottom:-8px;border:0;border-right:1px solid #dce5f3;border-bottom:1px solid #dce5f3}
@@ -327,9 +329,10 @@
   `;
   document.head.append(style);document.body.classList.add("tutorial-mode");
   const ring=document.createElement("div");ring.className="bl-guide-ring";ring.hidden=true;
+  const dropRing=document.createElement("div");dropRing.className="bl-guide-drop-ring";dropRing.hidden=true;
   const card=document.createElement("section");card.className="bl-guide-card";
   card.innerHTML='<small>TEND BLOCKS · INTERACTIVE TUTORIAL</small><h3></h3><p></p><div class="bl-guide-status"></div><div class="bl-guide-actions"><button type="button" data-guide-exit>나가기</button><button type="button" class="primary" data-guide-next>실습 시작</button></div>';
-  document.body.append(ring,card);
+  document.body.append(ring,dropRing,card);
   const nextButton=card.querySelector("[data-guide-next]");
   nextButton.onclick=(event)=>{
    event.preventDefault();event.stopPropagation();
@@ -380,14 +383,19 @@
   }else if(step?.block){
    const fly=workspace.getFlyout?.()?.getWorkspace?.();const block=fly?.getAllBlocks(false).find(x=>x.type===step.block);target=block?.getSvgRoot?.();
   }
-  const ring=document.querySelector(".bl-guide-ring"),card=document.querySelector(".bl-guide-card");if(!ring||!card)return;
-  if(!target){tutorialZoomStage=-1;ring.hidden=true;card.style.left="50%";card.style.top="auto";card.style.bottom="22px";card.style.transform="translateX(-50%)";card.style.setProperty("--arrow-left","50%");return;}
+  const ring=document.querySelector(".bl-guide-ring"),dropRing=document.querySelector(".bl-guide-drop-ring"),card=document.querySelector(".bl-guide-card");if(!ring||!card||!dropRing)return;
+  if(!target){tutorialZoomStage=-1;ring.hidden=true;dropRing.hidden=true;card.style.left="50%";card.style.top="auto";card.style.bottom="22px";card.style.transform="translateX(-50%)";card.style.setProperty("--arrow-left","50%");return;}
   tutorialZoomStage=tutorialStage;
-  const r=target.getBoundingClientRect();if(!r.width||!r.height){ring.hidden=true;return;}
+  const r=target.getBoundingClientRect();if(!r.width||!r.height){ring.hidden=true;dropRing.hidden=true;return;}
   ring.hidden=false;
   const pad=3;
   const left=r.left-pad,top=r.top-pad,width=r.width+pad*2,height=r.height+pad*2;
   ring.style.left=left+"px";ring.style.top=top+"px";ring.style.width=width+"px";ring.style.height=height+"px";
+  let dropTarget=null;
+  if(step.drop==="workspace")dropTarget=document.querySelector("#blocks-workspace");
+  else if(step.drop==="event")dropTarget=workspace.getAllBlocks(false).find(b=>b.type==="event_message_create")?.getSvgRoot?.();
+  else if(step.drop==="control")dropTarget=workspace.getAllBlocks(false).find(b=>b.type==="control_if")?.getSvgRoot?.();
+  if(dropTarget){const d=dropTarget.getBoundingClientRect();dropRing.hidden=false;dropRing.style.left=(d.left-5)+"px";dropRing.style.top=(d.top-5)+"px";dropRing.style.width=(d.width+10)+"px";dropRing.style.height=(d.height+10)+"px";}else dropRing.hidden=true;
   const cx=r.left+r.width/2,cy=r.top+r.height/2;
   const cardWidth=Math.min(360,window.innerWidth-28),cardLeft=Math.max(14,Math.min(window.innerWidth-cardWidth-14,cx-cardWidth/2));
   const cardHeight=card.getBoundingClientRect().height||132;
