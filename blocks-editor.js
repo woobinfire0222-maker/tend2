@@ -314,7 +314,7 @@
   style.id="blocks-tutorial-guide-style";
   style.textContent=`
    .bl-guide-ring{position:fixed;z-index:1201;border:3px solid #3978f6;border-radius:8px;box-shadow:0 0 0 9999px rgba(8,16,31,.58),0 0 0 3px rgba(57,120,246,.22),0 0 20px rgba(57,120,246,.8);pointer-events:none;transition:left .2s ease,top .2s ease,width .2s ease,height .2s ease}
-   .bl-guide-drop-ring{position:fixed;z-index:1200;border:2px dashed #16a5ff;border-radius:12px;background:rgba(57,120,246,.06);box-shadow:0 0 0 3px rgba(57,120,246,.12);pointer-events:none;transition:left .2s ease,top .2s ease,width .2s ease,height .2s ease}
+   .bl-guide-drop-ring{position:fixed;z-index:1202;border:2px dashed #16a5ff;border-radius:12px;background:rgba(57,120,246,.06);box-shadow:0 0 0 3px rgba(57,120,246,.12);pointer-events:none;transition:left .2s ease,top .2s ease,width .2s ease,height .2s ease}
    .bl-guide-card{position:fixed;z-index:1203;width:min(360px,calc(100vw - 28px));padding:14px 16px;background:#fff;color:#172033;border:1px solid #dce5f3;border-radius:15px;box-shadow:0 16px 48px #07152d55;transition:left .45s ease,top .45s ease,opacity .2s;pointer-events:none}
    .bl-guide-card:after{content:"";position:absolute;left:var(--arrow-left,50%);top:-8px;width:14px;height:14px;background:#fff;border-left:1px solid #dce5f3;border-top:1px solid #dce5f3;transform:translateX(-50%) rotate(45deg)}
    .bl-guide-card:not(.bl-guide-card-below):after{top:auto;bottom:-8px;border:0;border-right:1px solid #dce5f3;border-bottom:1px solid #dce5f3}
