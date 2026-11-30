@@ -302,11 +302,11 @@
   {title:"이벤트 카테고리 열기",body:"왼쪽 카테고리에서 <b>이벤트</b>를 눌러 주세요. 자동화가 언제 시작될지 정하는 블록이 들어 있어요.",category:"이벤트"},
   {title:"시작 블록 배치하기",body:"왼쪽 목록의 <b>새 메시지가 올라오면</b> 블록을 잡고, 오른쪽의 <b>넓은 작업 공간</b> 안 빈 곳으로 끌어다 놓으세요. 파란 점선이 놓을 위치예요.",block:"event_message_create",drop:"workspace"},
   {title:"조건문 카테고리 열기",body:"이제 <b>조건문</b> 카테고리를 눌러 주세요. 특정 조건을 만족할 때만 동작하게 만들 거예요.",category:"조건문"},
-  {title:"만약 블록 배치하기",body:"왼쪽의 <b>만약</b> 블록을 오른쪽으로 끌어와, 이미 놓은 <b>새 메시지가 올라오면</b> 블록 바로 아래 연결 부분에 붙여 주세요. 파란 점선으로 표시한 블록 근처에 연결하면 돼요.",block:"control_if",connected:"next",drop:"event"},
+  {title:"만약 블록 배치하기",body:"왼쪽의 <b>만약</b> 블록을 오른쪽으로 끌어와, 이미 놓은 <b>새 메시지가 올라오면</b> 블록 바로 아래 연결 부분에 붙여 주세요. 파란 점선이 표시된 <b>연결 홈 바로 아래</b>에 붙여 주세요. 블록의 위쪽 연결 홈과 점선을 정확히 맞추면 돼요.",block:"control_if",connected:"next",drop:"event"},
   {title:"조건 카테고리 열기",body:"<b>조건</b> 카테고리를 눌러 메시지 내용을 확인하는 블록을 찾아볼게요.",category:"조건"},
-  {title:"조건 블록 연결하기",body:"왼쪽의 <b>메시지에 단어가 포함되면</b> 블록을 끌어와 오른쪽 <b>만약 블록의 조건 입력칸</b>에 연결해 주세요. 만약 블록 위쪽의 조건 자리로 가져가면 돼요.",block:"condition_contains",connected:"condition",drop:"condition"},
+  {title:"조건 블록 연결하기",body:"왼쪽의 <b>메시지에 단어가 포함되면</b> 블록을 끌어와 오른쪽 <b>만약 블록의 조건 입력칸</b>에 연결해 주세요. 만약 블록 왼쪽 위에 표시된 <b>조건 연결 홈</b>에 정확히 맞춰 주세요.",block:"condition_contains",connected:"condition",drop:"condition"},
   {title:"동작 카테고리 열기",body:"마지막으로 <b>동작</b> 카테고리를 눌러 봇이 할 일을 정해 볼게요.",category:"동작"},
-  {title:"메시지 보내기 배치하기",body:"왼쪽의 <b>메시지 보내기</b> 블록을 끌어와 오른쪽 <b>만약 블록 안쪽의 실행 영역</b>에 연결해 주세요. 조건이 참일 때 실행되는 안쪽 공간이에요.",block:"action_send_message",connected:"do",drop:"do"},
+  {title:"메시지 보내기 배치하기",body:"왼쪽의 <b>메시지 보내기</b> 블록을 끌어와 오른쪽 <b>만약 블록 안쪽의 실행 영역</b>에 연결해 주세요. 파란 점선이 표시된 <b>실행 연결 홈</b>에 정확히 맞춰 주세요. 블록 안쪽 실행 영역의 시작점이에요.",block:"action_send_message",connected:"do",drop:"do"},
   {title:"실습 완료!",body:"잘했어요. 이벤트 → 조건 → 동작으로 이어지는 자동화 흐름을 직접 만들었어요. 이 실습은 저장되지 않으니 편하게 다시 해볼 수 있어요.",done:true}
  ];
  function setupTutorialGuide(){
