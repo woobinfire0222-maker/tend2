@@ -312,9 +312,8 @@
   const style=document.createElement("style");
   style.id="blocks-tutorial-guide-style";
   style.textContent=`
-   .bl-guide-ring{position:fixed;z-index:1201;border:3px solid #3978f6;border-radius:50%;box-shadow:0 0 0 9999px rgba(8,16,31,.62),0 0 0 9px rgba(57,120,246,.2),0 0 28px #3978f6;pointer-events:none;transition:left .55s cubic-bezier(.2,.8,.2,1),top .55s cubic-bezier(.2,.8,.2,1),width .35s,height .35s,opacity .2s;animation:bl-guide-pulse 1.5s infinite;transform:scale(1.06)}
-   .bl-guide-ring:after{content:"";position:absolute;inset:-9px;border:1px solid rgba(57,120,246,.65);border-radius:50%;animation:bl-guide-ripple 1.7s infinite}
-   .bl-guide-card{position:fixed;z-index:19;width:min(360px,calc(100vw - 28px));padding:14px 16px;background:#fff;color:#172033;border:1px solid #dce5f3;border-radius:15px;box-shadow:0 16px 48px #07152d55;transition:left .45s ease,top .45s ease,opacity .2s;pointer-events:none}
+   .bl-guide-ring{position:fixed;z-index:1201;border:3px solid #3978f6;border-radius:8px;box-shadow:0 0 0 9999px rgba(8,16,31,.58),0 0 0 3px rgba(57,120,246,.22),0 0 20px rgba(57,120,246,.8);pointer-events:none;transition:left .2s ease,top .2s ease,width .2s ease,height .2s ease}
+   .bl-guide-card{position:fixed;z-index:1203;width:min(360px,calc(100vw - 28px));padding:14px 16px;background:#fff;color:#172033;border:1px solid #dce5f3;border-radius:15px;box-shadow:0 16px 48px #07152d55;transition:left .45s ease,top .45s ease,opacity .2s;pointer-events:none}
    .bl-guide-card:after{content:"";position:absolute;left:var(--arrow-left,50%);top:-8px;width:14px;height:14px;background:#fff;border-left:1px solid #dce5f3;border-top:1px solid #dce5f3;transform:translateX(-50%) rotate(45deg)}
    .bl-guide-card:not(.bl-guide-card-below):after{top:auto;bottom:-8px;border:0;border-right:1px solid #dce5f3;border-bottom:1px solid #dce5f3}
    .bl-guide-card small{font-size:9px;font-weight:850;letter-spacing:.08em;color:#3978f6}
@@ -324,8 +323,6 @@
    .bl-guide-actions button{border:1px solid #dce3ed;border-radius:8px;padding:8px 12px;background:#f7f9fc;color:#26344b;font-size:11px;font-weight:750;cursor:pointer}
    .bl-guide-actions button.primary{background:#356df3;color:#fff;border-color:#356df3}
    .bl-guide-status{margin-top:7px;font-size:10px;color:#8792a4}
-   @keyframes bl-guide-pulse{50%{box-shadow:0 0 0 9999px rgba(8,16,31,.62),0 0 0 13px rgba(57,120,246,.12),0 0 34px #3978f6}}
-   @keyframes bl-guide-ripple{0%{transform:scale(.94);opacity:.8}100%{transform:scale(1.28);opacity:0}}
    body.tutorial-mode #blocks-save,body.tutorial-mode #blocks-enable{display:none!important}
    body.tutorial-mode .bl-editor-app{transition:transform .48s cubic-bezier(.2,.8,.2,1);will-change:transform}
   `;
@@ -345,15 +342,11 @@
   const toolboxRoot=toolbox?.HtmlDiv||toolbox?.htmlDiv_||document.querySelector(".blocklyToolboxDiv");
   toolboxRoot?.addEventListener("click",e=>{
    const step=tutorialPlan[tutorialStage];if(!step?.category)return;
-   const items=toolbox?.getToolboxItems?.()||[];
-   const selected=items.find(item=>{
-    const name=String(item.getName?.()||"").trim();
-    const div=item.getDiv?.();
-    return name===step.category&&(!div||div===e.target||div.contains(e.target));
-   });
-   const row=e.target.closest('[role="treeitem"],.blocklyTreeRow,.blocklyToolboxCategory,.blocklyToolboxCategoryContainer');
-   const rowName=String(row?.textContent||"").replace(/\\s+/g," ").trim();
-   if(selected||rowName===step.category||rowName.startsWith(step.category+" ")){
+   const row=e.target.closest('[role="treeitem"],.blocklyTreeRow,.blocklyToolboxCategory');
+   if(!row)return;
+   const rowName=String(row.textContent||"").replace(/\\s+/g," ").trim();
+   const clickedCategory=rowName===step.category||rowName.startsWith(step.category+" ");
+   if(clickedCategory){
     tutorialStage++;tutorialZoomStage=-1;renderTutorialGuide();
    }
   },true);
@@ -370,13 +363,20 @@
   const step=tutorialPlan[tutorialStage];let target=null;
   if(step?.category){
    const toolbox=workspace.getToolbox?.();
+   const root=toolbox?.HtmlDiv||toolbox?.htmlDiv_||document.querySelector(".blocklyToolboxDiv");
    const item=(toolbox?.getToolboxItems?.()||[]).find(x=>String(x.getName?.()||"").trim()===step.category);
-   target=item?.getDiv?.()||null;
+   const itemDiv=item?.getDiv?.()||null;
+   if(itemDiv){
+    target=itemDiv.matches?.('[role="treeitem"],.blocklyTreeRow,.blocklyToolboxCategory')?itemDiv:itemDiv.querySelector?.('[role="treeitem"],.blocklyTreeRow,.blocklyToolboxCategory')||itemDiv;
+   }
    if(!target){
-    const root=toolbox?.HtmlDiv||toolbox?.htmlDiv_||document.querySelector(".blocklyToolboxDiv");
-    const labels=[...(root?.querySelectorAll(".blocklyTreeLabel,.blocklyToolboxCategoryLabel,[role='treeitem']")||[])];
+    const rows=[...(root?.querySelectorAll('[role="treeitem"],.blocklyTreeRow,.blocklyToolboxCategory')||[])];
+    target=rows.find(x=>String(x.textContent||"").replace(/\\s+/g," ").trim()===step.category)||null;
+   }
+   if(!target){
+    const labels=[...(root?.querySelectorAll(".blocklyTreeLabel,.blocklyToolboxCategoryLabel")||[])];
     const label=labels.find(x=>String(x.textContent||"").replace(/\\s+/g," ").trim()===step.category);
-    target=label?.closest('[role="treeitem"],.blocklyTreeRow,.blocklyToolboxCategory')||label;
+    target=label?.closest('[role="treeitem"],.blocklyTreeRow,.blocklyToolboxCategory')||label||null;
    }
   }else if(step?.block){
    const fly=workspace.getFlyout?.()?.getWorkspace?.();const block=fly?.getAllBlocks(false).find(x=>x.type===step.block);target=block?.getSvgRoot?.();
@@ -390,14 +390,15 @@
   }
   const r=target.getBoundingClientRect();if(!r.width||!r.height){ring.hidden=true;return;}
   ring.hidden=false;
-  const diameter=Math.max(74,Math.min(132,Math.max(r.width,r.height)+30));
+  const pad=3;
+  const left=r.left-pad,top=r.top-pad,width=r.width+pad*2,height=r.height+pad*2;
+  ring.style.left=left+"px";ring.style.top=top+"px";ring.style.width=width+"px";ring.style.height=height+"px";
   const cx=r.left+r.width/2,cy=r.top+r.height/2;
-  ring.style.left=(cx-diameter/2)+"px";ring.style.top=(cy-diameter/2)+"px";ring.style.width=diameter+"px";ring.style.height=diameter+"px";
   const cardWidth=Math.min(360,window.innerWidth-28),cardLeft=Math.max(14,Math.min(window.innerWidth-cardWidth-14,cx-cardWidth/2));
   const cardHeight=card.getBoundingClientRect().height||132;
-  const belowTop=cy+diameter/2+16;
+  const belowTop=top+height+14;
   const placeBelow=belowTop+cardHeight<=window.innerHeight-12;
-  const cardTop=placeBelow?belowTop:Math.max(12,cy-diameter/2-cardHeight-16);
+  const cardTop=placeBelow?belowTop:Math.max(12,top-cardHeight-14);
   card.style.left=cardLeft+"px";card.style.top=cardTop+"px";card.style.bottom="auto";card.style.transform="none";
   card.classList.toggle("bl-guide-card-below",placeBelow);
   card.style.setProperty("--arrow-left",Math.max(18,Math.min(cardWidth-18,cx-cardLeft))+"px");
