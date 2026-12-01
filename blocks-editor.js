@@ -193,21 +193,21 @@
   $("#blocks-cleanup").addEventListener("click",()=>workspace.cleanUp());
  }
  function markDirty(){dirty=true;$("#blocks-save-state").textContent="변경 사항 있음";saveButton.disabled=false;}
- function nodeFromBlock(block){
+ function nodeFromBlock(block,includeNext=true){
   if(!block)return null;
   const node={id:block.id,type:block.type,fields:{},values:{}};
   block.inputList.forEach(input=>{
-   if(input.type===1){const child=block.getInputTargetBlock(input.name);if(child)node.values[input.name]=nodeFromBlock(child);}
+   if(input.type===1){const child=block.getInputTargetBlock(input.name);if(child)node.values[input.name]=nodeFromBlock(child,true);}
   });
   block.inputList.forEach(input=>input.fieldRow.forEach(field=>{if(field.name)node.fields[field.name]=field.getValue();}));
   if(block.type==="control_if"||block.type==="control_if_else"||block.type==="control_repeat_count"){
    node.children=chainToArray(block.getInputTargetBlock("DO"));
    if(block.type==="control_if_else")node.else_children=chainToArray(block.getInputTargetBlock("ELSE"));
   }
-  const next=block.getNextBlock();if(next)node.next=nodeFromBlock(next);
+  if(includeNext){const next=block.getNextBlock();if(next)node.next=nodeFromBlock(next,true);}
   return node;
  }
- function chainToArray(block){const out=[];let current=block,guard=0;while(current&&guard++<50){out.push(nodeFromBlock(current));current=current.getNextBlock();}return out;}
+ function chainToArray(block){const out=[];let current=block,guard=0;while(current&&guard++<50){out.push(nodeFromBlock(current,false));current=current.getNextBlock();}return out;}
  function projectJSON(){
   const roots=workspace.getTopBlocks(true).filter(b=>byType[b.type]?.kind==="event"||b.type.startsWith("event_")).map(nodeFromBlock);
   return {schema_version:2,variables,signals,roots};
