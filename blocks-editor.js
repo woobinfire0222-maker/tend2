@@ -210,7 +210,7 @@
  }
  function chainToArray(block){const out=[];let current=block,guard=0;while(current&&guard++<50){out.push(nodeFromBlock(current,false));current=current.getNextBlock();}return out;}
  function projectJSON(){
-  const roots=workspace.getTopBlocks(true).filter(b=>byType[b.type]?.kind==="event"||b.type.startsWith("event_")).map(nodeFromBlock);
+  const roots=workspace.getTopBlocks(true).filter(b=>byType[b.type]?.kind==="event"||b.type.startsWith("event_")).map(block=>nodeFromBlock(block,true));
   return {schema_version:2,variables,signals,roots};
  }
  function createBlock(type,fields={},parent=null,connection="next"){
