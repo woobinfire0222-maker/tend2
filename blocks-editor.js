@@ -8,9 +8,9 @@
   {type:"event_member_leave",group:"이벤트",kind:"event",label:"멤버가 나가면",fields:[]},
   {type:"condition_contains",group:"조건",kind:"condition",label:"메시지에 단어가 포함되면",fields:[{key:"keyword",label:"찾을 단어",placeholder:"예: 안녕하세요",kind:"value",full:true}]},
   {type:"condition_has_role",group:"조건",kind:"condition",label:"사용자가 역할을 가지고 있으면",fields:[{key:"role_id",label:"역할",placeholder:"역할 선택",kind:"role",full:true}]},
-  {type:"action_send_message",group:"동작",kind:"action",label:"메시지 보내기",fields:[{key:"channel_id",label:"보낼 채널",placeholder:"채널 선택",kind:"channel"},{key:"content",label:"메시지 내용",placeholder:"메시지 조립 블록을 연결해 주세요.",kind:"value",full:true},{key:"mention_mode",label:"멘션 방식",kind:"select",options:[["none","멘션 없음"],["everyone","@everyone"],["here","@here"],["user","특정 사용자"],["role","특정 역할"]]},{key:"mention_id",label:"멘션 대상 ID",placeholder:"사용자 또는 역할 ID",kind:"text"},{key:"delete_after_seconds",label:"자동 삭제 (초)",placeholder:"사용 안 함",kind:"number"},{key:"thread_mode",label:"스레드",kind:"select",options:[["none","사용 안 함"],["create","새 스레드"],["reply","기존 스레드"]] }]},
-  {type:"action_send_embed",group:"동작",kind:"action",label:"임베드 메시지 보내기",fields:[{key:"channel_id",label:"보낼 채널",placeholder:"채널 선택",kind:"channel"},{key:"embed_title",label:"제목",placeholder:"임베드 제목",kind:"value"},{key:"author",label:"작성자 표시",placeholder:"선택 입력",kind:"value"},{key:"description",label:"설명",placeholder:"임베드 본문 블록 연결",kind:"value",full:true},{key:"color",label:"색상 HEX",placeholder:"#356DF3",kind:"text"},{key:"footer",label:"하단 문구",placeholder:"선택 입력",kind:"text"},{key:"title_url",label:"제목 링크",placeholder:"https://",kind:"text"},{key:"thumbnail_url",label:"썸네일 URL",placeholder:"https://",kind:"text"},{key:"image_url",label:"큰 이미지 URL",placeholder:"https://",kind:"text"},{key:"timestamp",label:"시간 표시",kind:"select",options:[["false","표시 안 함"],["true","현재 시간 표시"]]}]},
-  {type:"action_reply",group:"동작",kind:"action",label:"메시지에 답장하기",fields:[{key:"content",label:"답장 내용",placeholder:"메시지 조립 블록을 연결해 주세요.",kind:"value",full:true},{key:"reply_target",label:"답장 대상",kind:"select",options:[["event_message","현재 이벤트 메시지"],["latest_message","가장 최근 메시지"],["message_id","직접 지정한 메시지 ID"]]},{key:"target_message_id",label:"메시지 ID",placeholder:"직접 지정할 때 입력",kind:"text"},{key:"fallback",label:"대상 메시지가 없을 때",kind:"select",options:[["send_new","새 메시지로 전송"],["skip","동작 건너뛰기"]]},{key:"mention_author",label:"작성자 멘션",kind:"select",options:[["false","멘션하지 않음"],["true","작성자 멘션"]]}]},
+  {type:"action_send_message",group:"동작",kind:"action",label:"메시지 보내기",fields:[{key:"channel_id",label:"보낼 채널",placeholder:"채널 선택",kind:"channel"},{key:"content",label:"메시지 내용",placeholder:"메시지 조립 블록을 연결해 주세요.",kind:"value",full:true},{key:"mention_mode",label:"멘션 방식",kind:"select",options:[["멘션 없음","none"],["@everyone","everyone"],["@here","here"],["특정 사용자","user"],["특정 역할","role"]]},{key:"mention_id",label:"멘션 대상 ID",placeholder:"사용자 또는 역할 ID",kind:"text"},{key:"delete_after_seconds",label:"자동 삭제 (초)",placeholder:"사용 안 함",kind:"number"},{key:"thread_mode",label:"스레드",kind:"select",options:[["사용 안 함","none"],["새 스레드","create"],["기존 스레드","reply"]] }]},
+  {type:"action_send_embed",group:"동작",kind:"action",label:"임베드 메시지 보내기",fields:[{key:"channel_id",label:"보낼 채널",placeholder:"채널 선택",kind:"channel"},{key:"embed_title",label:"제목",placeholder:"임베드 제목",kind:"value"},{key:"author",label:"작성자 표시",placeholder:"선택 입력",kind:"value"},{key:"description",label:"설명",placeholder:"임베드 본문 블록 연결",kind:"value",full:true},{key:"color",label:"색상 HEX",placeholder:"#356DF3",kind:"text"},{key:"footer",label:"하단 문구",placeholder:"선택 입력",kind:"text"},{key:"title_url",label:"제목 링크",placeholder:"https://",kind:"text"},{key:"thumbnail_url",label:"썸네일 URL",placeholder:"https://",kind:"text"},{key:"image_url",label:"큰 이미지 URL",placeholder:"https://",kind:"text"},{key:"timestamp",label:"시간 표시",kind:"select",options:[["표시 안 함","false"],["현재 시간 표시","true"]]}]},
+  {type:"action_reply",group:"동작",kind:"action",label:"메시지에 답장하기",fields:[{key:"content",label:"답장 내용",placeholder:"메시지 조립 블록을 연결해 주세요.",kind:"value",full:true},{key:"reply_target",label:"답장 대상",kind:"select",options:[["현재 이벤트 메시지","event_message"],["가장 최근 메시지","latest_message"],["직접 지정한 메시지 ID","message_id"]]},{key:"target_message_id",label:"메시지 ID",placeholder:"직접 지정할 때 입력",kind:"text"},{key:"fallback",label:"대상 메시지가 없을 때",kind:"select",options:[["새 메시지로 전송","send_new"],["동작 건너뛰기","skip"]]},{key:"mention_author",label:"작성자 멘션",kind:"select",options:[["멘션하지 않음","false"],["작성자 멘션","true"]]}]},
   {type:"action_webhook_send",group:"동작",kind:"action",label:"웹훅으로 메시지 보내기",fields:[{key:"channel_id",label:"보낼 채널",placeholder:"채널 선택",kind:"channel",full:true},{key:"webhook_name",label:"웹훅 이름",placeholder:"TEND 알림",kind:"text"},{key:"username",label:"표시 이름",placeholder:"TEND 알림",kind:"text"},{key:"avatar_url",label:"프로필 이미지 URL (선택)",placeholder:"https://",kind:"text",full:true},{key:"content",label:"메시지 내용",placeholder:"메시지 조립 블록을 연결해 주세요.",kind:"value",full:true},{key:"embed_title",label:"임베드 제목 (선택)",placeholder:"제목",kind:"text"},{key:"embed_description",label:"임베드 설명 (선택)",placeholder:"설명 블록 연결",kind:"value",full:true},{key:"embed_color",label:"임베드 색상 HEX",placeholder:"#356DF3",kind:"text"}]},
   {type:"action_add_role",group:"동작",kind:"action",label:"역할 지급하기",fields:[{key:"role_id",label:"지급할 역할",placeholder:"역할 선택",kind:"role",full:true}]},
   {type:"action_remove_role",group:"동작",kind:"action",label:"역할 회수하기",fields:[{key:"role_id",label:"회수할 역할",placeholder:"역할 선택",kind:"role",full:true}]},
@@ -26,23 +26,23 @@
   {type:"condition_ends_with",group:"조건",kind:"condition",label:"메시지가 특정 글자로 끝나면",fields:[{key:"text",label:"끝 문자열",placeholder:"?",kind:"value",full:true}]},
   {type:"condition_equals",group:"조건",kind:"condition",label:"메시지가 입력한 문장과 같으면",fields:[{key:"text",label:"비교할 메시지",placeholder:"텍스트 값 블록을 연결하세요.",kind:"value",full:true}]},
   {type:"condition_channel_is",group:"조건",kind:"condition",label:"특정 채널에서 실행 중이면",fields:[{key:"channel_id",label:"채널",placeholder:"채널 선택",kind:"channel",full:true}]},
-  {type:"condition_has_attachment",group:"조건",kind:"condition",label:"첨부파일이 있으면",fields:[{key:"expected",label:"첨부파일 조건",kind:"select",options:[["true","첨부파일 있음"],["false","첨부파일 없음"]]}]},
-  {type:"condition_is_bot",group:"조건",kind:"condition",label:"작성자가 봇 계정이면",fields:[{key:"expected",label:"작성자 유형",kind:"select",options:[["true","봇 계정"],["false","일반 사용자"]]}]},
-  {type:"condition_message_length",group:"조건",kind:"condition",label:"메시지 글자 수를 비교하면",fields:[{key:"operator",label:"비교 방식",kind:"select",options:[["gte","이상"],["lte","이하"],["eq","같음"]]},{key:"length",label:"글자 수",placeholder:"10",kind:"number"}]},
+  {type:"condition_has_attachment",group:"조건",kind:"condition",label:"첨부파일이 있으면",fields:[{key:"expected",label:"첨부파일 조건",kind:"select",options:[["첨부파일 있음","true"],["첨부파일 없음","false"]]}]},
+  {type:"condition_is_bot",group:"조건",kind:"condition",label:"작성자가 봇 계정이면",fields:[{key:"expected",label:"작성자 유형",kind:"select",options:[["봇 계정","true"],["일반 사용자","false"]]}]},
+  {type:"condition_message_length",group:"조건",kind:"condition",label:"메시지 글자 수를 비교하면",fields:[{key:"operator",label:"비교 방식",kind:"select",options:[["이상","gte"],["이하","lte"],["같음","eq"]]},{key:"length",label:"글자 수",placeholder:"10",kind:"number"}]},
   {type:"condition_username_contains",group:"조건",kind:"condition",label:"사용자 이름에 단어가 포함되면",fields:[{key:"text",label:"찾을 단어",placeholder:"이름 일부",kind:"value",full:true}]},
   {type:"action_delete_message",group:"동작",kind:"action",label:"현재 메시지 삭제하기",fields:[{key:"reason",label:"내부 사유 (선택)",placeholder:"자동화 규칙",kind:"text"}]},
   {type:"action_add_reaction",group:"동작",kind:"action",label:"현재 메시지에 반응 추가",fields:[{key:"emoji",label:"이모지",placeholder:"👍",kind:"text"}]},
   {type:"action_send_dm",group:"동작",kind:"action",label:"작성자에게 DM 보내기",fields:[{key:"content",label:"DM 내용",placeholder:"메시지 블록 연결",kind:"value",full:true}]},
   {type:"action_set_nickname",group:"동작",kind:"action",label:"사용자 닉네임 변경",fields:[{key:"nickname",label:"새 닉네임",placeholder:"{{username}} 님",kind:"value",full:true}]},
-  {type:"action_create_thread",group:"동작",kind:"action",label:"현재 메시지에 스레드 만들기",fields:[{key:"name",label:"스레드 이름",placeholder:"새 토론",kind:"value"},{key:"auto_archive_minutes",label:"자동 보관",kind:"select",options:[["60","1시간"],["1440","1일"],["4320","3일"],["10080","7일"]]}]},
-  {type:"action_pin_message",group:"동작",kind:"action",label:"현재 메시지 고정하기",fields:[{key:"pin",label:"고정 상태",kind:"select",options:[["true","고정"],["false","고정 해제"]]}]},
+  {type:"action_create_thread",group:"동작",kind:"action",label:"현재 메시지에 스레드 만들기",fields:[{key:"name",label:"스레드 이름",placeholder:"새 토론",kind:"value"},{key:"auto_archive_minutes",label:"자동 보관",kind:"select",options:[["1시간","60"],["1일","1440"],["3일","4320"],["7일","10080"]]}]},
+  {type:"action_pin_message",group:"동작",kind:"action",label:"현재 메시지 고정하기",fields:[{key:"pin",label:"고정 상태",kind:"select",options:[["고정","true"],["고정 해제","false"]]}]},
   {type:"action_set_slowmode",group:"동작",kind:"action",label:"채널 슬로우모드 설정",fields:[{key:"channel_id",label:"채널",placeholder:"채널 선택",kind:"channel"},{key:"seconds",label:"간격 (초)",placeholder:"5",kind:"number"}]},
   {type:"action_log",group:"동작",kind:"action",label:"실행 기록에 메모 남기기",fields:[{key:"message",label:"기록 내용",placeholder:"자동화 단계 완료",kind:"value",full:true}]},
   {type:"control_stop",group:"제어",kind:"control",label:"현재 자동화 즉시 중단",fields:[]},
   {type:"control_cooldown",group:"제어",kind:"control",label:"사용자별 쿨다운 적용",fields:[{key:"seconds",label:"쿨다운 (초)",placeholder:"30",kind:"number"}]},
   {type:"control_random",group:"제어",kind:"control",label:"확률 조건으로 분기",fields:[{key:"chance",label:"성공 확률 (%)",placeholder:"50",kind:"number"}]},
   {type:"data_append_variable",group:"변수",kind:"data",label:"변수 뒤에 텍스트 이어붙이기",fields:[{key:"variable",label:"변수",kind:"variable"},{key:"text",label:"추가할 텍스트",placeholder:"내용",kind:"value"}]},
-  {type:"data_math_variable",group:"변수",kind:"data",label:"숫자 변수 계산하기",fields:[{key:"variable",label:"변수",kind:"variable"},{key:"operator",label:"계산",kind:"select",options:[["add","더하기"],["subtract","빼기"],["multiply","곱하기"],["divide","나누기"]]},{key:"amount",label:"숫자",placeholder:"1",kind:"number"}]},
+  {type:"data_math_variable",group:"변수",kind:"data",label:"숫자 변수 계산하기",fields:[{key:"variable",label:"변수",kind:"variable"},{key:"operator",label:"계산",kind:"select",options:[["더하기","add"],["빼기","subtract"],["곱하기","multiply"],["나누기","divide"]]},{key:"amount",label:"숫자",placeholder:"1",kind:"number"}]},
   {type:"value_text",group:"값",kind:"value",label:"텍스트 값",fields:[{key:"value",label:"텍스트",placeholder:"텍스트 입력",kind:"text"}]},
   {type:"value_number",group:"값",kind:"value",label:"숫자 값",fields:[{key:"value",label:"숫자",placeholder:"0",kind:"number"}]},
   {type:"value_variable",group:"값",kind:"value",label:"변수 값",fields:[{key:"variable",label:"변수",kind:"variable"}]},
@@ -56,7 +56,7 @@
   {type:"value_channel_name",group:"값",kind:"value",label:"현재 채널 이름",fields:[]},
   {type:"value_current_time",group:"값",kind:"value",label:"현재 시간",fields:[]}];
  const byType=Object.fromEntries(definitions.map(d=>[d.type,d]));
- let user,project,server,resources={channels:[],roles:[]},variables=[],dirty=false,workspace=null,isRestoring=false,changeRevision=0,savePromise=null,saveTimer=null;
+ let user,project,server,resources={channels:[],roles:[]},variables=[],dirty=false,workspace=null,isRestoring=false,changeRevision=0,savePromise=null,saveTimer=null,legacyDropdownValuesFound=false;
  const groups=["이벤트","조건","동작","제어","변수","신호","계산","값"];
  let signals=[];
  const categoryFor=d=>d.group;
@@ -216,12 +216,12 @@
  function createBlock(type,fields={},parent=null,connection="next"){
   if(!Blockly.Blocks[type])return null;
   const b=workspace.newBlock(type);b.initSvg();b.render();
-  Object.entries(fields||{}).forEach(([key,value])=>{const f=b.getField(key.toUpperCase());if(f&&value!==null&&value!==undefined)try{f.setValue(String(value));}catch{}});
+  Object.entries(fields||{}).forEach(([key,value])=>{const f=b.getField(key.toUpperCase());if(f&&value!==null&&value!==undefined)try{const raw=String(value);const options=f.getOptions?.(false);const match=Array.isArray(options)?options.find(option=>String(option[0])===raw||String(option[1])===raw):null;if(match){if(String(match[0])===raw&&String(match[1])!==raw)legacyDropdownValuesFound=true;f.setValue(String(match[1]));}else f.setValue(raw);}catch{}});
   if(parent&&parent.nextConnection&&b.previousConnection)parent.nextConnection.connect(b.previousConnection);
   return b;
  }
  function restoreProject(data){
-  isRestoring=true;
+  isRestoring=true;legacyDropdownValuesFound=false;
   try{
    workspace.clear();
    if(data?.schema_version===2&&Array.isArray(data.roots)){
@@ -253,6 +253,7 @@
    $("#blocks-count").textContent=workspace.getAllBlocks(false).length+" / 50";
    dirty=false;
   }finally{isRestoring=false;}
+  if(legacyDropdownValuesFound&&!tutorialMode){dirty=true;changeRevision++;$("#blocks-save-state").textContent="기존 선택값을 새 형식으로 변환 중…";scheduleAutoSave(500);}
  }
  function collectSerializedIds(data){
   const ids=new Set();
