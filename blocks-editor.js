@@ -563,7 +563,7 @@
  function setupManagers(){
   const overlay=document.createElement("div");
   overlay.className="bl-manager-overlay bl-hidden";
-  overlay.innerHTML=`<section class="bl-manager" role="dialog" aria-modal="true"><header><strong>프로젝트 요소 관리</strong><button type="button" data-close>닫기</button></header><nav class="bl-manager-tabs"><button data-tab="variables" class="active">변수</button><button data-tab="signals">신호</button></nav><div class="bl-manager-body"><section data-pane="variables"><p>프로젝트에서 사용할 값을 만들고 관리해요.</p><div class="bl-manager-create"><input id="manager-var-name" maxlength="40" placeholder="변수 이름"><button data-add="variable">변수 만들기</button></div><div id="manager-vars" class="bl-manager-list"></div></section><section data-pane="signals" class="bl-hidden"><p>같은 프로젝트 안에서 실행 흐름을 연결하는 신호예요.</p><div class="bl-manager-create"><input id="manager-signal-name" maxlength="40" placeholder="신호 이름"><button data-add="signal">신호 만들기</button></div><div id="manager-signals" class="bl-manager-list"></div></section></div></section>`;
+  overlay.innerHTML=`<section class="bl-manager" role="dialog" aria-modal="true"><header><strong>프로젝트 요소 관리</strong><button type="button" data-close>닫기</button></header><nav class="bl-manager-tabs"><button data-tab="variables" class="active">변수</button><button data-tab="signals">신호</button></nav><div class="bl-manager-body"><section data-pane="variables"><p>숫자와 텍스트를 저장할 수 있어요. 변수 유형과 처음 저장할 값을 정해 주세요.</p><div class="bl-manager-create"><input id="manager-var-name" maxlength="40" placeholder="변수 이름"><select id="manager-var-type" aria-label="변수 유형"><option value="text">텍스트</option><option value="number">숫자</option></select><input id="manager-var-initial" maxlength="500" placeholder="처음 저장할 값"><button data-add="variable">변수 만들기</button></div><div id="manager-vars" class="bl-manager-list"></div></section><section data-pane="signals" class="bl-hidden"><p>같은 프로젝트 안에서 실행 흐름을 연결하는 신호예요.</p><div class="bl-manager-create"><input id="manager-signal-name" maxlength="40" placeholder="신호 이름"><button data-add="signal">신호 만들기</button></div><div id="manager-signals" class="bl-manager-list"></div></section></div></section>`;
   document.body.append(overlay);
   const render=()=>{
    const fill=(id,arr)=>{
@@ -571,7 +571,12 @@
     if(!arr.length){host.textContent="아직 만든 항목이 없어요.";return;}
     arr.forEach(item=>{
      const row=document.createElement("div");row.className="bl-manager-row";
-     const label=document.createElement("span");label.textContent=item.name;
+     const label=document.createElement("span");
+     if(id==="manager-vars"){
+      const type=item.value_type|| (typeof item.initial_value==="string"?"text":"number");
+      const initial=item.initial_value??(type==="text"?"":0);
+      label.textContent=item.name+" · "+(type==="text"?"텍스트":"숫자")+" · "+String(initial);
+     }else label.textContent=item.name;
      const del=document.createElement("button");del.textContent="삭제";
      del.onclick=()=>{if(!confirm("삭제할까요?"))return;arr.splice(arr.indexOf(item),1);render();refreshVariableDropdowns();markDirty();};
      row.append(label,del);host.append(row);
@@ -593,8 +598,20 @@
    const arr=kind==="variable"?variables:signals;
    if(arr.some(x=>x.name===name))return window.BLOCKS.notify("같은 이름이 이미 있어요.");
    if(arr.length>=50)return window.BLOCKS.notify("항목은 최대 50개까지 만들 수 있어요.");
-   arr.push({id:crypto.randomUUID?.()||("id_"+Date.now()),name,...(kind==="variable"?{initial_value:0}:{})});
-   input.value="";render();refreshVariableDropdowns();markDirty();
+   let variableData={};
+   if(kind==="variable"){
+    const type=$("#manager-var-type").value;
+    const raw=$("#manager-var-initial").value;
+    if(type==="number"){
+     const parsed=raw.trim()===""?0:Number(raw);
+     if(!Number.isFinite(parsed))return window.BLOCKS.notify("숫자 변수의 처음 저장할 값은 숫자로 입력해 주세요.");
+     variableData={value_type:"number",initial_value:parsed};
+    }else variableData={value_type:"text",initial_value:raw};
+   }
+   arr.push({id:crypto.randomUUID?.()||("id_"+Date.now()),name,...variableData});
+   input.value="";
+   if(kind==="variable")$("#manager-var-initial").value="";
+   render();refreshVariableDropdowns();markDirty();
   });
   overlay.addEventListener("blocks-open-manager",()=>{render();overlay.classList.remove("bl-hidden");});
   const manageButton=$("#blocks-manage-elements");
