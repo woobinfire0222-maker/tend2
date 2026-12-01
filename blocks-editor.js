@@ -212,10 +212,19 @@
   return node;
  }
  function chainToArray(block){const out=[];let current=block,guard=0;while(current&&guard++<50){out.push(nodeFromBlock(current,false));current=current.getNextBlock();}return out;}
+ function nodeFromTopBlock(block){
+  const node=nodeFromBlock(block,true);
+  const position=block.getRelativeToSurfaceXY?.();
+  if(position&&Number.isFinite(position.x)&&Number.isFinite(position.y)){
+   node.x=position.x;
+   node.y=position.y;
+  }
+  return node;
+ }
  function projectJSON(){
   const topBlocks=workspace.getTopBlocks(true);
-  const roots=topBlocks.filter(b=>byType[b.type]?.kind==="event"||b.type.startsWith("event_")).map(block=>nodeFromBlock(block,true));
-  const loose_blocks=topBlocks.filter(b=>!(byType[b.type]?.kind==="event"||b.type.startsWith("event_"))).map(block=>nodeFromBlock(block,true));
+  const roots=topBlocks.filter(b=>byType[b.type]?.kind==="event"||b.type.startsWith("event_")).map(nodeFromTopBlock);
+  const loose_blocks=topBlocks.filter(b=>!(byType[b.type]?.kind==="event"||b.type.startsWith("event_"))).map(nodeFromTopBlock);
   return {schema_version:2,variables,signals,roots,loose_blocks};
  }
  function createBlock(type,fields={},parent=null,connection="next"){
@@ -242,7 +251,15 @@
      if(node.next)loadNode(node.next,b.nextConnection);
      return b;
     };
-    data.roots.forEach(root=>loadNode(root,null));(data.loose_blocks||[]).forEach(root=>loadNode(root,null));
+    const restoreTopBlock=node=>{
+     const block=loadNode(node,null);
+     if(block&&Number.isFinite(node?.x)&&Number.isFinite(node?.y)){
+      const position=block.getRelativeToSurfaceXY?.();
+      if(position&&Number.isFinite(position.x)&&Number.isFinite(position.y))block.moveBy(node.x-position.x,node.y-position.y);
+     }
+     return block;
+    };
+    data.roots.forEach(restoreTopBlock);(data.loose_blocks||[]).forEach(restoreTopBlock);
    }else if(Array.isArray(data?.blocks)){
     let currentEvent=null,currentTail=null;
     data.blocks.forEach(old=>{
