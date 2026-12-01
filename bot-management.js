@@ -60,7 +60,7 @@
   ];
   const features = [
     ["moderation","자동검열","금지어·반복 메시지·초대 링크 등 서버 채팅 자동 검사"],
-    ["tickets","티켓봇","패널, 담당 역할, 양식, 종료·재개 및 기록"],
+    ["tickets","티켓 시스템","운영이 중단된 기능입니다."],
     ["polls","투표","복수 선택, 익명 여부, 마감 시간 및 결과"],
     ["welcome","환영 메시지","입장 안내, 채널, 임베드 및 이미지"],
     ["goodbye","퇴장 메시지","퇴장 알림 채널과 메시지 템플릿"],
@@ -611,6 +611,7 @@
     return '<label class="field"><span>'+escapeHtml(label)+'</span><input id="'+id+'" data-setting-key="'+key+'" type="'+(type==="number"?"number":"text")+'" value="'+escapeHtml(value??"")+'"></label>';
   }
   async function openFeatureEditor(featureKey, feature, settings, enabled) {
+    if(featureKey==="tickets"){notify("티켓 시스템은 현재 운영이 중단되어 있어요.");return;}
     document.querySelector("#feature-editor-backdrop")?.remove();
     const fields=featureFields[featureKey]||[];
     const needsInventory=fields.some(f=>["channel:text","channel:voice","channels:text","category"].includes(f[2]));
@@ -712,9 +713,15 @@
     const q=await sb.from("server_feature_settings").select("feature_key,settings,enabled").eq("server_id",sid());
     if(q.error){box.innerHTML='<div class="empty">기능 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</div>';return;}
     const rows=new Map((q.data||[]).map(r=>[r.feature_key,r]));
+    const ticketRow=rows.get("tickets");
+    if(ticketRow?.enabled){
+      const stopped=await sb.from("server_feature_settings").upsert({server_id:sid(),feature_key:"tickets",settings:ticketRow.settings||{},enabled:false,updated_at:new Date().toISOString()},{onConflict:"server_id,feature_key"});
+      if(stopped.error){console.error("Ticket system stop failed:",stopped.error);box.innerHTML='<div class="empty">티켓 시스템 중단 상태를 저장하지 못했어요. 다시 불러와 주세요.</div>';return;}
+      rows.set("tickets",{...ticketRow,enabled:false});
+    }
     box.innerHTML=features.map(f=>{
-      const r=rows.get(f[0]),enabled=!!r?.enabled;
-      return '<article class="feature-setting-card"><div class="feature-setting-head"><div><strong>'+escapeHtml(f[1])+'</strong><small>'+escapeHtml(f[2])+'</small></div><span class="badge '+(enabled?"green":"")+'" data-feature-state="'+f[0]+'">'+(enabled?"사용 중":"중지")+'</span></div><div class="feature-setting-actions"><label class="feature-toggle" aria-label="'+escapeHtml(f[1])+' 사용 여부"><input type="checkbox" data-feature-toggle="'+f[0]+'" '+(enabled?"checked":"")+'><span class="feature-toggle-track"></span></label><button type="button" class="btn btn-light" data-feature-edit="'+f[0]+'">세부 설정 <span>→</span></button></div></article>';
+      const isTicket=f[0]==="tickets",r=rows.get(f[0]),enabled=isTicket?false:!!r?.enabled;
+      return '<article class="feature-setting-card"><div class="feature-setting-head"><div><strong>'+escapeHtml(f[1])+'</strong><small>'+escapeHtml(f[2])+'</small></div><span class="badge '+(isTicket?"amber":enabled?"green":"")+'" data-feature-state="'+f[0]+'">'+(isTicket?"중단":enabled?"사용 중":"중지")+'</span></div><div class="feature-setting-actions"><label class="feature-toggle" aria-label="'+escapeHtml(f[1])+' 사용 여부"><input type="checkbox" data-feature-toggle="'+f[0]+'" '+(enabled?"checked":"")+(isTicket?" disabled":"")+'><span class="feature-toggle-track"></span></label><button type="button" class="btn btn-light" data-feature-edit="'+f[0]+'" '+(isTicket?"disabled":"")+'>'+(isTicket?"운영 중단":"세부 설정 <span>→</span>")+'</button></div></article>';
     }).join("");
     $$("[data-feature-edit]").forEach(btn=>btn.addEventListener("click",()=>{
       const key=btn.dataset.featureEdit,feature=features.find(f=>f[0]===key),r=rows.get(key);
