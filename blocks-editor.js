@@ -238,6 +238,7 @@
   isRestoring=true;legacyDropdownValuesFound=false;
   try{
    workspace.clear();
+   const pendingTopPositions=[];
    if(data?.schema_version===2&&Array.isArray(data.roots)){
     const loadNode=(node,parentConn)=>{
      if(!node||!Blockly.Blocks[node.type])return null;
@@ -253,10 +254,7 @@
     };
     const restoreTopBlock=node=>{
      const block=loadNode(node,null);
-     if(block&&Number.isFinite(node?.x)&&Number.isFinite(node?.y)){
-      const position=block.getRelativeToSurfaceXY?.();
-      if(position&&Number.isFinite(position.x)&&Number.isFinite(position.y))block.moveBy(node.x-position.x,node.y-position.y);
-     }
+     if(block&&Number.isFinite(node?.x)&&Number.isFinite(node?.y))pendingTopPositions.push({block,x:node.x,y:node.y});
      return block;
     };
     data.roots.forEach(restoreTopBlock);(data.loose_blocks||[]).forEach(restoreTopBlock);
@@ -272,6 +270,12 @@
     });
    }
    workspace.getAllBlocks(false).forEach(b=>{try{b.render();}catch{}});
+   pendingTopPositions.forEach(({block,x,y})=>{
+    try{
+     const current=block.getRelativeToSurfaceXY();
+     if(current&&Number.isFinite(current.x)&&Number.isFinite(current.y))block.moveBy(x-current.x,y-current.y);
+    }catch(error){console.warn("BLOCKS block position restore failed",error);}
+   });
    $("#blocks-count").textContent=workspace.getAllBlocks(false).length+" / 50";
    dirty=false;
   }finally{isRestoring=false;}
