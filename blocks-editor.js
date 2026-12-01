@@ -56,7 +56,7 @@
   {type:"value_channel_name",group:"값",kind:"value",label:"현재 채널 이름",fields:[]},
   {type:"value_current_time",group:"값",kind:"value",label:"현재 시간",fields:[]}];
  const byType=Object.fromEntries(definitions.map(d=>[d.type,d]));
- let user,project,server,resources={channels:[],roles:[]},variables=[],dirty=false,workspace=null,isRestoring=false,changeRevision=0,savePromise=null,saveTimer=null,legacyDropdownValuesFound=false;
+ let user,project,server,resources={channels:[],roles:[]},variables=[],dirty=false,workspace=null,isRestoring=false,changeRevision=0,savePromise=null,saveTimer=null,legacyDropdownValuesFound=false,autoSaveEnabled=localStorage.getItem("tend-blocks-auto-save")!=="false",blockAudioContext=null;
  const groups=["이벤트","조건","동작","제어","변수","신호","계산","값"];
  let signals=[];
  const categoryFor=d=>d.group;
@@ -186,14 +186,15 @@
   }
   const lockFlyoutScale=()=>{const flyout=workspace.getFlyout?.();if(!flyout)return;const flyoutWorkspace=flyout.getWorkspace?.();if(typeof flyout.setScale==="function"&&!flyout.__tendScaleLocked){const originalFlyoutSetScale=flyout.setScale.bind(flyout);flyout.setScale=()=>originalFlyoutSetScale(1);flyout.__tendScaleLocked=true;}if(flyoutWorkspace&&typeof flyoutWorkspace.setScale==="function"&&!flyoutWorkspace.__tendScaleLocked){const originalWorkspaceSetScale=flyoutWorkspace.setScale.bind(flyoutWorkspace);flyoutWorkspace.setScale=()=>originalWorkspaceSetScale(1);flyoutWorkspace.__tendScaleLocked=true;}flyoutWorkspace?.setScale?.(1);};
   lockFlyoutScale();
-  workspace.addChangeListener(e=>{if(e.type==="viewport_change")lockFlyoutScale();if(e.isUiEvent||e.type==="ui")return;$("#blocks-count").textContent=workspace.getAllBlocks(false).length+" / 50";if(tutorialMode){checkTutorialProgress();return;}if(isRestoring)return;markDirty();});
+  workspace.addChangeListener(e=>{if(e.type==="viewport_change")lockFlyoutScale();if(e.type===Blockly.Events.BLOCK_DRAG){if(e.isStart)playBlockSound("grab");else playBlockSound("drop");}if(e.isUiEvent||e.type==="ui")return;$("#blocks-count").textContent=workspace.getAllBlocks(false).length+" / 50";if(tutorialMode){checkTutorialProgress();return;}if(isRestoring)return;markDirty();});
   requestAnimationFrame(lockFlyoutScale);
   $("#blocks-undo").addEventListener("click",()=>workspace.undo(false));
   $("#blocks-redo").addEventListener("click",()=>workspace.undo(true));
   $("#blocks-cleanup").addEventListener("click",()=>workspace.cleanUp());
  }
- function scheduleAutoSave(delay=1200){if(tutorialMode||!project?.id)return;if(saveTimer)clearTimeout(saveTimer);saveTimer=setTimeout(()=>{saveTimer=null;if(dirty)save({automatic:true});},delay);}
- function markDirty(){dirty=true;changeRevision++;$("#blocks-save-state").textContent="변경 사항 있음 · 자동 저장 대기";saveButton.disabled=false;scheduleAutoSave();}
+ function scheduleAutoSave(delay=1200){if(tutorialMode||!project?.id||!autoSaveEnabled)return;if(saveTimer)clearTimeout(saveTimer);saveTimer=setTimeout(()=>{saveTimer=null;if(dirty)save({automatic:true});},delay);}
+ function markDirty(){dirty=true;changeRevision++;$("#blocks-save-state").textContent=autoSaveEnabled?"변경 사항 있음 · 자동 저장 대기":"변경 사항 있음 · 저장 필요";saveButton.disabled=false;if(autoSaveEnabled)scheduleAutoSave();}
+ function playBlockSound(kind){try{const AudioCtor=window.AudioContext||window.webkitAudioContext;if(!AudioCtor)return;blockAudioContext=blockAudioContext||new AudioCtor();if(blockAudioContext.state==="suspended")blockAudioContext.resume();const now=blockAudioContext.currentTime;const osc=blockAudioContext.createOscillator(),gain=blockAudioContext.createGain();osc.type="sine";osc.frequency.setValueAtTime(kind==="grab"?620:880,now);osc.frequency.exponentialRampToValueAtTime(kind==="grab"?430:560,now+.045);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.055,now+.006);gain.gain.exponentialRampToValueAtTime(.0001,now+.065);osc.connect(gain);gain.connect(blockAudioContext.destination);osc.start(now);osc.stop(now+.07);}catch{}}
  function nodeFromBlock(block,includeNext=true){
   if(!block)return null;
   const node={id:block.id,type:block.type,fields:{},values:{}};
@@ -210,8 +211,10 @@
  }
  function chainToArray(block){const out=[];let current=block,guard=0;while(current&&guard++<50){out.push(nodeFromBlock(current,false));current=current.getNextBlock();}return out;}
  function projectJSON(){
-  const roots=workspace.getTopBlocks(true).filter(b=>byType[b.type]?.kind==="event"||b.type.startsWith("event_")).map(block=>nodeFromBlock(block,true));
-  return {schema_version:2,variables,signals,roots};
+  const topBlocks=workspace.getTopBlocks(true);
+  const roots=topBlocks.filter(b=>byType[b.type]?.kind==="event"||b.type.startsWith("event_")).map(block=>nodeFromBlock(block,true));
+  const loose_blocks=topBlocks.filter(b=>!(byType[b.type]?.kind==="event"||b.type.startsWith("event_"))).map(block=>nodeFromBlock(block,true));
+  return {schema_version:2,variables,signals,roots,loose_blocks};
  }
  function createBlock(type,fields={},parent=null,connection="next"){
   if(!Blockly.Blocks[type])return null;
@@ -237,7 +240,7 @@
      if(node.next)loadNode(node.next,b.nextConnection);
      return b;
     };
-    data.roots.forEach(root=>loadNode(root,null));
+    data.roots.forEach(root=>loadNode(root,null));(data.loose_blocks||[]).forEach(root=>loadNode(root,null));
    }else if(Array.isArray(data?.blocks)){
     let currentEvent=null,currentTail=null;
     data.blocks.forEach(old=>{
@@ -265,7 +268,7 @@
    (node.else_children||[]).forEach(visit);
    if(node.next)visit(node.next);
   };
-  (data.roots||[]).forEach(visit);
+  (data.roots||[]).forEach(visit);(data.loose_blocks||[]).forEach(visit);
   return ids;
  }
  function stableJSON(value){
@@ -286,7 +289,7 @@
    $("#blocks-save-state").textContent="저장 중단 · 연결되지 않은 블록 확인";
    return false;
   }
-  if(!data.roots.length&&all.length){window.BLOCKS.notify("시작 이벤트 블록이 없어 저장할 수 없어요.");return false;}
+  
   if(new TextEncoder().encode(JSON.stringify(data)).length>190000){window.BLOCKS.notify("프로젝트 데이터가 너무 커요. 블록이나 긴 텍스트를 줄여 주세요.");return false;}
   const revisionAtStart=changeRevision;
   const baseVersion=Number(project.version||1);
@@ -359,6 +362,7 @@
    await loadServerResources();
    initBlockly();restoreProject(project.project_data||{});refreshVariableDropdowns();enableButton.textContent=project.is_enabled?"실행 중지":"실행 활성화";
    saveButton.disabled=!dirty;saveButton.addEventListener("click",()=>save({automatic:false}));enableButton.addEventListener("click",toggleEnabled);
+   setupEditorSettings();
    $("#blocks-refresh-resources").addEventListener("click",loadServerResources);
     setupManagers();
    nameInput.addEventListener("input",markDirty);
@@ -517,6 +521,25 @@
   }else if(step.connected==="do"){
    const control=blocks.find(b=>b.type==="control_if");if(control?.getInputTargetBlock("DO")===placed){tutorialStage++;renderTutorialGuide();}
   }
+ }
+ function setupEditorSettings(){
+  const button=$("#blocks-settings");if(!button)return;
+  const overlay=document.createElement("div");overlay.className="bl-settings-overlay";overlay.hidden=true;
+  overlay.innerHTML='<section class="bl-settings-panel" role="dialog" aria-modal="true" aria-labelledby="bl-settings-title"><header><strong id="bl-settings-title">편집기 설정</strong><button type="button" data-settings-close aria-label="닫기">×</button></header><div class="bl-setting-row"><div><b>자동 저장</b><small>변경 사항을 잠시 후 자동으로 저장해요.</small></div><button type="button" class="bl-switch" role="switch" aria-checked="true" data-auto-save><span></span></button></div><p class="bl-settings-note">자동 저장을 끄면 상단의 저장 버튼을 눌러 직접 저장해야 해요.</p></section>';
+  document.body.append(overlay);
+  const toggle=overlay.querySelector("[data-auto-save]");
+  const paint=()=>{toggle.classList.toggle("on",autoSaveEnabled);toggle.setAttribute("aria-checked",String(autoSaveEnabled));};
+  const close=()=>{overlay.hidden=true;};
+  button.addEventListener("click",()=>{paint();overlay.hidden=false;});
+  overlay.querySelector("[data-settings-close]").addEventListener("click",close);
+  overlay.addEventListener("click",e=>{if(e.target===overlay)close();});
+  toggle.addEventListener("click",()=>{
+   autoSaveEnabled=!autoSaveEnabled;localStorage.setItem("tend-blocks-auto-save",String(autoSaveEnabled));paint();
+   if(!autoSaveEnabled&&saveTimer){clearTimeout(saveTimer);saveTimer=null;}
+   if(autoSaveEnabled&&dirty)scheduleAutoSave(300);
+   $("#blocks-save-state").textContent=dirty?(autoSaveEnabled?"변경 사항 있음 · 자동 저장 대기":"변경 사항 있음 · 저장 필요"):(autoSaveEnabled?"자동 저장 켜짐":"자동 저장 꺼짐");
+  });
+  paint();
  }
  function setupManagers(){
   const overlay=document.createElement("div");
