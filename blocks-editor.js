@@ -52,6 +52,7 @@
   {type:"value_join",group:"값",kind:"value",label:"문장 이어 붙이기",fields:[]},
   {type:"value_date",group:"값",kind:"value",label:"현재 날짜",fields:[]},
   {type:"value_user_name",group:"값",kind:"value",label:"이벤트 사용자 이름",fields:[]},
+  {type:"value_user_message",group:"값",kind:"value",label:"사용자의 메시지",fields:[]},
   {type:"value_server_name",group:"값",kind:"value",label:"현재 서버 이름",fields:[]},
   {type:"value_channel_name",group:"값",kind:"value",label:"현재 채널 이름",fields:[]},
   {type:"value_current_time",group:"값",kind:"value",label:"현재 시간",fields:[]}];
@@ -99,6 +100,7 @@
   Blockly.Blocks.value_join={init(){this.setColour(195);this.appendValueInput("A").setCheck(null).appendField("문장 이어 붙이기");this.appendValueInput("B").setCheck(null).appendField("+");this.setOutput(true,"String");}};
   Blockly.Blocks.value_math={init(){this.setColour(195);this.appendValueInput("A").setCheck("Number");this.appendDummyInput().appendField(new Blockly.FieldDropdown([["+","+"],["−","-"],["×","*"],["÷","/"],["나머지","%"]]),"OP");this.appendValueInput("B").setCheck("Number");this.setOutput(true,"Number");}};
   Blockly.Blocks.value_user_name={init(){this.setColour(195);this.appendDummyInput().appendField("사용자 이름");this.setOutput(true,"String");}};
+  Blockly.Blocks.value_user_message={init(){this.setColour(195);this.appendDummyInput().appendField("사용자의 메시지");this.setOutput(true,"String");this.setTooltip("메시지 이벤트에서 사용자가 입력한 메시지 내용을 가져와요.");}};
   Blockly.Blocks.value_server_name={init(){this.setColour(195);this.appendDummyInput().appendField("서버 이름");this.setOutput(true,"String");}};
   Blockly.Blocks.value_channel_name={init(){this.setColour(195);this.appendDummyInput().appendField("채널 이름");this.setOutput(true,"String");}};
   Blockly.Blocks.value_current_time={init(){this.setColour(195);this.appendDummyInput().appendField("현재 시간");this.setOutput(true,"String");}};
