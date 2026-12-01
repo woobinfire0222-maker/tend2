@@ -70,7 +70,7 @@
     if(f.kind==="value"||f.kind==="number"){
      const input=this.appendValueInput(f.key.toUpperCase()).appendField(f.label);
      input.setCheck(f.kind==="number"?"Number":null);
-     input.connection.setShadowState(f.kind==="number"?{type:"value_number",fields:{NUMBER:0}}:{type:"value_text",fields:{TEXT:f.placeholder||"텍스트 입력"}});
+     input.connection.setShadowState(f.kind==="number"?{type:"value_number",fields:{NUMBER:0}}:{type:"value_text",fields:{TEXT:""}});
     }else if(["variable","signal"].includes(f.kind)){
      this.appendDummyInput("FIELD_"+f.key).appendField(f.label).appendField(new Blockly.FieldDropdown(()=>managedOptions(f.kind)),f.key.toUpperCase());
     }else if(f.kind==="select"){
@@ -216,7 +216,7 @@
  function createBlock(type,fields={},parent=null,connection="next"){
   if(!Blockly.Blocks[type])return null;
   const b=workspace.newBlock(type);b.initSvg();b.render();
-  Object.entries(fields||{}).forEach(([key,value])=>{const f=b.getField(key.toUpperCase());if(f&&value!==null&&value!==undefined)try{const raw=String(value);const options=f.getOptions?.(false);const match=Array.isArray(options)?options.find(option=>String(option[0])===raw||String(option[1])===raw):null;if(match){if(String(match[0])===raw&&String(match[1])!==raw)legacyDropdownValuesFound=true;f.setValue(String(match[1]));}else f.setValue(raw);}catch{}});
+  Object.entries(fields||{}).forEach(([key,value])=>{const f=b.getField(key.toUpperCase());if(f&&value!==null&&value!==undefined)try{let raw=String(value);if(b.type==="value_text"&&key.toUpperCase()==="TEXT"&&raw==="메시지 블록 연결"){raw="";legacyDropdownValuesFound=true;}const options=f.getOptions?.(false);const match=Array.isArray(options)?options.find(option=>String(option[0])===raw||String(option[1])===raw):null;if(match){if(String(match[0])===raw&&String(match[1])!==raw)legacyDropdownValuesFound=true;f.setValue(String(match[1]));}else f.setValue(raw);}catch{}});
   if(parent&&parent.nextConnection&&b.previousConnection)parent.nextConnection.connect(b.previousConnection);
   return b;
  }
