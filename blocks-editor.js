@@ -56,7 +56,7 @@
   {type:"value_channel_name",group:"값",kind:"value",label:"현재 채널 이름",fields:[]},
   {type:"value_current_time",group:"값",kind:"value",label:"현재 시간",fields:[]}];
  const byType=Object.fromEntries(definitions.map(d=>[d.type,d]));
- let user,project,server,resources={channels:[],roles:[]},variables=[],dirty=false,workspace=null;
+ let user,project,server,resources={channels:[],roles:[]},variables=[],dirty=false,workspace=null,isRestoring=false,changeRevision=0,savePromise=null,saveTimer=null;
  const groups=["이벤트","조건","동작","제어","변수","신호","계산","값"];
  let signals=[];
  const categoryFor=d=>d.group;
@@ -186,13 +186,14 @@
   }
   const lockFlyoutScale=()=>{const flyout=workspace.getFlyout?.();if(!flyout)return;const flyoutWorkspace=flyout.getWorkspace?.();if(typeof flyout.setScale==="function"&&!flyout.__tendScaleLocked){const originalFlyoutSetScale=flyout.setScale.bind(flyout);flyout.setScale=()=>originalFlyoutSetScale(1);flyout.__tendScaleLocked=true;}if(flyoutWorkspace&&typeof flyoutWorkspace.setScale==="function"&&!flyoutWorkspace.__tendScaleLocked){const originalWorkspaceSetScale=flyoutWorkspace.setScale.bind(flyoutWorkspace);flyoutWorkspace.setScale=()=>originalWorkspaceSetScale(1);flyoutWorkspace.__tendScaleLocked=true;}flyoutWorkspace?.setScale?.(1);};
   lockFlyoutScale();
-  workspace.addChangeListener(e=>{if(e.type==="viewport_change")lockFlyoutScale();if(e.isUiEvent||e.type==="ui")return;if(!tutorialMode)markDirty();$("#blocks-count").textContent=workspace.getAllBlocks(false).length+" / 50";if(tutorialMode)checkTutorialProgress();});
+  workspace.addChangeListener(e=>{if(e.type==="viewport_change")lockFlyoutScale();if(e.isUiEvent||e.type==="ui")return;$("#blocks-count").textContent=workspace.getAllBlocks(false).length+" / 50";if(tutorialMode){checkTutorialProgress();return;}if(isRestoring)return;markDirty();});
   requestAnimationFrame(lockFlyoutScale);
   $("#blocks-undo").addEventListener("click",()=>workspace.undo(false));
   $("#blocks-redo").addEventListener("click",()=>workspace.undo(true));
   $("#blocks-cleanup").addEventListener("click",()=>workspace.cleanUp());
  }
- function markDirty(){dirty=true;$("#blocks-save-state").textContent="변경 사항 있음";saveButton.disabled=false;}
+ function scheduleAutoSave(delay=1200){if(tutorialMode||!project?.id)return;if(saveTimer)clearTimeout(saveTimer);saveTimer=setTimeout(()=>{saveTimer=null;if(dirty)save({automatic:true});},delay);}
+ function markDirty(){dirty=true;changeRevision++;$("#blocks-save-state").textContent="변경 사항 있음 · 자동 저장 대기";saveButton.disabled=false;scheduleAutoSave();}
  function nodeFromBlock(block,includeNext=true){
   if(!block)return null;
   const node={id:block.id,type:block.type,fields:{},values:{}};
@@ -220,43 +221,111 @@
   return b;
  }
  function restoreProject(data){
-  workspace.clear();
-  if(data?.schema_version===2&&Array.isArray(data.roots)){
-   const loadNode=(node,parentConn)=>{
-    if(!node||!Blockly.Blocks[node.type])return null;
-    const b=createBlock(node.type,node.fields);
-    if(parentConn&&b.previousConnection)try{parentConn.connect(b.previousConnection);}catch{}
-    Object.entries(node.values||{}).forEach(([key,value])=>{const input=b.getInput(key);if(input?.connection){const child=loadNode(value,null);if(child?.outputConnection)try{input.connection.connect(child.outputConnection);}catch{}}});
-    if(["control_if","control_if_else","control_repeat_count"].includes(node.type)){
-     const addChain=(arr,inputName)=>{let prior=null;(arr||[]).forEach(child=>{const item=loadNode(child,prior?prior.nextConnection:b.getInput(inputName)?.connection);if(item)prior=item;});};
-     addChain(node.children,"DO");if(node.type==="control_if_else")addChain(node.else_children,"ELSE");
-    }
-    if(node.next){const next=loadNode(node.next,b.nextConnection);return next?b: b;}
-    return b;
-   };
-   data.roots.forEach(root=>loadNode(root,null));
-  }else if(Array.isArray(data?.blocks)){
-   let currentEvent=null,currentTail=null;
-   data.blocks.forEach(old=>{
-    if(old.type.startsWith("event_")){currentEvent=createBlock(old.type,old.fields);currentTail=currentEvent;return;}
-    if(old.type.startsWith("condition_")){
-     const cond=createBlock(old.type,old.fields);const wrap=createBlock("control_if");if(cond?.outputConnection)try{wrap.getInput("CONDITION").connection.connect(cond.outputConnection);}catch{}
-     if(currentTail?.nextConnection)try{currentTail.nextConnection.connect(wrap.previousConnection);}catch{}currentTail=wrap;return;
-    }
-    const next=createBlock(old.type,old.fields);if(currentTail?.nextConnection&&next?.previousConnection)try{currentTail.nextConnection.connect(next.previousConnection);}catch{}if(next)currentTail=next;
-   });
-  }
-  workspace.getAllBlocks(false).forEach(b=>{try{b.render();}catch{}});
-  $("#blocks-count").textContent=workspace.getAllBlocks(false).length+" / 50";
- }
- async function save(){
-  const all=workspace.getAllBlocks(false);if(all.length>50){window.BLOCKS.notify("프로젝트에는 최대 50개 블록까지 사용할 수 있어요.");return false;}
-  const data=projectJSON();if(new TextEncoder().encode(JSON.stringify(data)).length>190000){window.BLOCKS.notify("프로젝트 데이터가 너무 커요. 블록이나 긴 텍스트를 줄여 주세요.");return false;}
-  saveButton.disabled=true;$("#blocks-save-state").textContent="저장 중…";
+  isRestoring=true;
   try{
-   const {data:updated,error}=await sb.from("blocks_projects").update({name:nameInput.value.trim().slice(0,60)||"새 프로젝트",project_data:data,version:(project.version||1)+1,updated_at:new Date().toISOString()}).eq("id",project.id).eq("owner_id",user.id).select("id,owner_id,server_id,name,project_data,is_enabled,version,updated_at").single();
-   if(error)throw error;project=updated;dirty=false;$("#blocks-save-state").textContent="저장 완료";saveButton.disabled=false;return true;
-  }catch(error){console.error("BLOCKS project save failed",error);const reason=error?.message||error?.details||error?.hint||"저장하지 못했어요.";window.BLOCKS.notify("저장 실패: "+reason);$("#blocks-save-state").textContent="저장 실패 · 다시 시도해 주세요";saveButton.disabled=false;return false;}
+   workspace.clear();
+   if(data?.schema_version===2&&Array.isArray(data.roots)){
+    const loadNode=(node,parentConn)=>{
+     if(!node||!Blockly.Blocks[node.type])return null;
+     const b=createBlock(node.type,node.fields);
+     if(parentConn&&b.previousConnection)try{parentConn.connect(b.previousConnection);}catch{}
+     Object.entries(node.values||{}).forEach(([key,value])=>{const input=b.getInput(key);if(input?.connection){const child=loadNode(value,null);if(child?.outputConnection)try{input.connection.connect(child.outputConnection);}catch{}}});
+     if(["control_if","control_if_else","control_repeat_count"].includes(node.type)){
+      const addChain=(arr,inputName)=>{let prior=null;(arr||[]).forEach(child=>{const item=loadNode(child,prior?prior.nextConnection:b.getInput(inputName)?.connection);if(item)prior=item;});};
+      addChain(node.children,"DO");if(node.type==="control_if_else")addChain(node.else_children,"ELSE");
+     }
+     if(node.next)loadNode(node.next,b.nextConnection);
+     return b;
+    };
+    data.roots.forEach(root=>loadNode(root,null));
+   }else if(Array.isArray(data?.blocks)){
+    let currentEvent=null,currentTail=null;
+    data.blocks.forEach(old=>{
+     if(old.type.startsWith("event_")){currentEvent=createBlock(old.type,old.fields);currentTail=currentEvent;return;}
+     if(old.type.startsWith("condition_")){
+      const cond=createBlock(old.type,old.fields);const wrap=createBlock("control_if");if(cond?.outputConnection)try{wrap.getInput("CONDITION").connection.connect(cond.outputConnection);}catch{}
+      if(currentTail?.nextConnection)try{currentTail.nextConnection.connect(wrap.previousConnection);}catch{}currentTail=wrap;return;
+     }
+     const next=createBlock(old.type,old.fields);if(currentTail?.nextConnection&&next?.previousConnection)try{currentTail.nextConnection.connect(next.previousConnection);}catch{}if(next)currentTail=next;
+    });
+   }
+   workspace.getAllBlocks(false).forEach(b=>{try{b.render();}catch{}});
+   $("#blocks-count").textContent=workspace.getAllBlocks(false).length+" / 50";
+   dirty=false;
+  }finally{isRestoring=false;}
+ }
+ function collectSerializedIds(data){
+  const ids=new Set();
+  const visit=node=>{
+   if(!node||typeof node!=="object")return;
+   if(node.id)ids.add(String(node.id));
+   Object.values(node.values||{}).forEach(visit);
+   (node.children||[]).forEach(visit);
+   (node.else_children||[]).forEach(visit);
+   if(node.next)visit(node.next);
+  };
+  (data.roots||[]).forEach(visit);
+  return ids;
+ }
+ function stableJSON(value){
+  if(Array.isArray(value))return "["+value.map(stableJSON).join(",")+"]";
+  if(value&&typeof value==="object")return "{"+Object.keys(value).sort().map(key=>JSON.stringify(key)+":"+stableJSON(value[key])).join(",")+"}";
+  return JSON.stringify(value);
+ }
+ async function save(options={}){
+  if(savePromise)return savePromise;
+  if(saveTimer){clearTimeout(saveTimer);saveTimer=null;}
+  const all=workspace.getAllBlocks(false);
+  if(all.length>50){window.BLOCKS.notify("프로젝트에는 최대 50개 블록까지 사용할 수 있어요.");return false;}
+  const data=projectJSON();
+  const serializedIds=collectSerializedIds(data);
+  const missing=all.filter(block=>!serializedIds.has(String(block.id)));
+  if(missing.length){
+   window.BLOCKS.notify("연결되지 않았거나 저장할 수 없는 블록 "+missing.length+"개가 있어요. 이벤트 블록에 연결했는지 확인해 주세요.");
+   $("#blocks-save-state").textContent="저장 중단 · 연결되지 않은 블록 확인";
+   return false;
+  }
+  if(!data.roots.length&&all.length){window.BLOCKS.notify("시작 이벤트 블록이 없어 저장할 수 없어요.");return false;}
+  if(new TextEncoder().encode(JSON.stringify(data)).length>190000){window.BLOCKS.notify("프로젝트 데이터가 너무 커요. 블록이나 긴 텍스트를 줄여 주세요.");return false;}
+  const revisionAtStart=changeRevision;
+  const baseVersion=Number(project.version||1);
+  saveButton.disabled=true;
+  $("#blocks-save-state").textContent=options.automatic?"자동 저장 중…":"저장 중…";
+  const operation=(async()=>{
+   try{
+    const {data:updated,error}=await sb.from("blocks_projects").update({
+     name:nameInput.value.trim().slice(0,60)||"새 프로젝트",
+     project_data:data,
+     version:baseVersion+1,
+     updated_at:new Date().toISOString()
+    }).eq("id",project.id).eq("owner_id",user.id).eq("version",baseVersion)
+     .select("id,owner_id,server_id,name,project_data,is_enabled,version,updated_at").maybeSingle();
+    if(error)throw error;
+    if(!updated)throw new Error("다른 창이나 기기에서 프로젝트가 먼저 저장됐어요. 최신 내용을 다시 불러온 뒤 저장해 주세요.");
+    if(stableJSON(updated.project_data)!==stableJSON(data))throw new Error("서버에 저장된 내용이 요청한 내용과 달라요. 다시 저장해 주세요.");
+    project=updated;
+    dirty=changeRevision!==revisionAtStart;
+    $("#blocks-save-state").textContent=dirty?"새 변경 사항이 있어 추가 저장할게요.":(options.automatic?"자동 저장 완료":"저장 완료");
+    return true;
+   }catch(error){
+    console.error("BLOCKS project save failed",{
+     projectId:project?.id,serverId:project?.server_id,baseVersion,
+     workspaceBlockCount:all.length,serializedBlockCount:serializedIds.size,
+     error
+    });
+    const reason=error?.message||error?.details||error?.hint||"저장하지 못했어요.";
+    window.BLOCKS.notify("저장 실패: "+reason);
+    $("#blocks-save-state").textContent="저장 실패 · 다시 시도해 주세요";
+    return false;
+   }
+  })();
+  savePromise=operation;
+  try{return await operation;}
+  finally{
+   if(savePromise===operation)savePromise=null;
+   saveButton.disabled=!dirty;
+   if(dirty&&$("#blocks-save-state").textContent!=="저장 실패 · 다시 시도해 주세요")scheduleAutoSave(350);
+  }
  }
  async function toggleEnabled(){
   if(dirty&&!await save())return;
@@ -288,7 +357,7 @@
    $("#blocks-editor-server").textContent=(server?.server_name||"선택한 서버")+" · "+(server?.bot_connected?"TEND 봇 연결됨":"TEND 봇 초대 필요");
    await loadServerResources();
    initBlockly();restoreProject(project.project_data||{});refreshVariableDropdowns();enableButton.textContent=project.is_enabled?"실행 중지":"실행 활성화";
-   saveButton.disabled=false;saveButton.addEventListener("click",save);enableButton.addEventListener("click",toggleEnabled);
+   saveButton.disabled=!dirty;saveButton.addEventListener("click",()=>save({automatic:false}));enableButton.addEventListener("click",toggleEnabled);
    $("#blocks-refresh-resources").addEventListener("click",loadServerResources);
     setupManagers();
    nameInput.addEventListener("input",markDirty);
