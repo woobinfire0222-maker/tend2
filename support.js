@@ -16,7 +16,7 @@
   }
   async function loadTickets(keep=true){
     const box=$("#support-ticket-list");
-    if(box&&!tickets.length)box.innerHTML='<div class="empty">문의 목록을 불러오는 중…</div>';
+    if(box&&!tickets.length)box.innerHTML='<div class="empty">문의를 불러오는 중…</div>';
     let q=ctx.sb.from("support_tickets").select("id,user_id,subject,status,created_at,updated_at").order("updated_at",{ascending:false}).limit(100);
     if(!isAdmin())q=q.eq("user_id",ctx.user.id);
     const {data,error}=await q;
@@ -84,11 +84,7 @@
     $("#support-reply-input").value="";
     const {error}=await ctx.sb.from("support_messages").insert({ticket_id:ticketId,sender_id:ctx.user.id,sender_role:optimistic.sender_role,sender_name:optimistic.sender_name,content});
     busy=false;button.disabled=false;
-    if(error){
-      messageCache=messageCache.filter(m=>m.id!==optimistic.id);renderMessages(messageCache);
-      $("#support-reply-input").value=content;
-      console.error("support reply failed",error);toast("메시지를 보내지 못했어요. 권한과 데이터베이스 설정을 확인해 주세요.");return
-    }
+    if(error){messageCache=messageCache.filter(m=>m.id!==optimistic.id);renderMessages(messageCache);$("#support-reply-input").value=content;console.error("support reply failed",error);toast("메시지를 보내지 못했어요. 권한과 데이터베이스 설정을 확인해 주세요.");return}
     await Promise.all([refreshMessages(ticketId,false),loadTickets(false)]);
   }
   async function toggleTicket(){
@@ -115,12 +111,30 @@
 
   const inquiryCategory = value => ({general:"일반 문의",service:"서비스 문의",partnership:"제휴 및 협업",other:"기타"}[value]||"기타");
   const inquiryStatus = value => ({new:"신규",reviewing:"확인 중",resolved:"처리 완료"}[value]||value);
+  const emailStatus = value => ({pending:"발송 대기",sending:"발송 중",sent:"발송 완료",failed:"발송 실패",not_sent:"미발송"}[value]||value);
+  async function sendGroupInquiryReply(id, button){
+    const input=document.querySelector('[data-group-inquiry-reply-input="'+id+'"]');
+    const reply=String(input?.value||"").trim();
+    if(reply.length<2){toast("답변 내용을 2자 이상 입력해 주세요.");return}
+    button.disabled=true;button.textContent="전송 중…";
+    try{
+      const {data,error}=await ctx.sb.functions.invoke("group-inquiry-email",{body:{action:"reply",inquiry_id:id,reply}});
+      if(error||data?.error)throw new Error(data?.error||error?.message||"이메일 전송에 실패했어요.");
+      toast("답변을 이메일로 전송했어요.");
+      await loadGroupInquiries();
+    }catch(error){
+      console.error("TEND GROUP reply email failed:",error);
+      toast(error.message||"답변 이메일 전송에 실패했어요.");
+      button.disabled=false;button.textContent="이메일로 답변 보내기";
+      await loadGroupInquiries();
+    }
+  }
   async function loadGroupInquiries(){
     const rows=$("#group-inquiry-rows");
     if(!rows||!isAdmin())return;
     rows.innerHTML='<tr><td colspan="5" class="empty">문의 목록을 불러오는 중…</td></tr>';
     const {data,error}=await ctx.sb.from("group_inquiries")
-      .select("id,sender_name,sender_email,category,subject,message,status,created_at")
+      .select("id,sender_name,sender_email,category,subject,message,status,created_at,receipt_email_status,receipt_sent_at,reply_content,reply_email_status,replied_at")
       .order("created_at",{ascending:false}).limit(100);
     if(error){
       console.error("TEND GROUP inquiries load failed:",error);
@@ -133,14 +147,17 @@
     if(!items.length){rows.innerHTML='<tr><td colspan="5" class="empty">아직 접수된 문의가 없어요.</td></tr>';return}
     rows.innerHTML=items.map(item=>'<tr>'+
       '<td>'+esc(new Date(item.created_at).toLocaleString("ko-KR"))+'</td>'+
-      '<td><strong>'+esc(item.sender_name)+'</strong><small><a href="mailto:'+esc(item.sender_email)+'">'+esc(item.sender_email)+'</a></small></td>'+
+      '<td><strong>'+esc(item.sender_name)+'</strong><small><a href="mailto:'+esc(item.sender_email)+'">'+esc(item.sender_email)+'</a></small><small>접수 메일: '+esc(emailStatus(item.receipt_email_status))+'</small></td>'+
       '<td>'+esc(inquiryCategory(item.category))+'</td>'+
-      '<td><strong>'+esc(item.subject)+'</strong><details style="margin-top:7px"><summary style="cursor:pointer;color:var(--muted);font-size:11px">내용 보기</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere;max-width:420px;line-height:1.7">'+esc(item.message)+'</p></details></td>'+
+      '<td><strong>'+esc(item.subject)+'</strong><details style="margin-top:7px"><summary style="cursor:pointer;color:var(--muted);font-size:11px">문의 내용 보기</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere;max-width:420px;line-height:1.7">'+esc(item.message)+'</p></details>'+
+      (item.reply_content?'<details style="margin-top:8px"><summary style="cursor:pointer;color:var(--muted);font-size:11px">최근 답변 · '+esc(emailStatus(item.reply_email_status))+'</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere;max-width:420px;line-height:1.7">'+esc(item.reply_content)+'</p></details>':'')+
+      '</td>'+
       '<td><select class="control" data-group-inquiry-status="'+esc(item.id)+'" aria-label="문의 처리 상태">'+
-      '<option value="new" '+(item.status==="new"?"selected":"")+'>신규</option>'+
-      '<option value="reviewing" '+(item.status==="reviewing"?"selected":"")+'>확인 중</option>'+
-      '<option value="resolved" '+(item.status==="resolved"?"selected":"")+'>처리 완료</option>'+
-      '</select></td></tr>').join("");
+      '<option value="new" '+(item.status==="new"?"selected":"")+' >신규</option>'+
+      '<option value="reviewing" '+(item.status==="reviewing"?"selected":"")+' >확인 중</option>'+
+      '<option value="resolved" '+(item.status==="resolved"?"selected":"")+' >처리 완료</option>'+
+      '</select>'+
+      '<details style="margin-top:9px"><summary style="cursor:pointer;font-size:11px;color:var(--muted)">답변 작성 / 재전송</summary><textarea class="control" data-group-inquiry-reply-input="'+esc(item.id)+'" rows="4" maxlength="10000" placeholder="문의자에게 보낼 답변을 입력해 주세요." style="width:100%;min-width:190px;margin-top:8px;resize:vertical">'+esc(item.reply_content||"")+'</textarea><button type="button" class="btn btn-blue" data-group-inquiry-reply="'+esc(item.id)+'" style="margin-top:7px">이메일로 답변 보내기</button></details></td></tr>').join("");
     rows.querySelectorAll("[data-group-inquiry-status]").forEach(select=>select.addEventListener("change",async()=>{
       const next=select.value,id=select.dataset.groupInquiryStatus;
       select.disabled=true;
@@ -149,6 +166,7 @@
       if(updateError){console.error("TEND GROUP inquiry status update failed:",updateError);toast("문의 상태를 변경하지 못했어요.");await loadGroupInquiries();return}
       toast("문의 상태를 '"+inquiryStatus(next)+"'(으)로 변경했어요.");
     }));
+    rows.querySelectorAll("[data-group-inquiry-reply]").forEach(button=>button.addEventListener("click",()=>sendGroupInquiryReply(button.dataset.groupInquiryReply,button)));
   }
 
   async function init(options){
