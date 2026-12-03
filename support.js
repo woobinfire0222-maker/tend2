@@ -160,7 +160,9 @@
     $("#support-reply-form")?.addEventListener("submit",sendReply);
     $("#support-ticket-toggle")?.addEventListener("click",toggleTicket);
     $("#support-refresh")?.addEventListener("click",()=>loadTickets(true));
-    await loadTickets(false);\n    if(isAdmin()&&$("#group-inquiries-panel")){await loadGroupInquiries();$("#group-inquiry-refresh")?.addEventListener("click",loadGroupInquiries)}\n    subscribe();
+    await loadTickets(false);
+    if(isAdmin()&&$("#group-inquiries-panel")){await loadGroupInquiries();$("#group-inquiry-refresh")?.addEventListener("click",loadGroupInquiries)}
+    subscribe();
   }
   window.TEND_SUPPORT={init};
   window.addEventListener("beforeunload",()=>{if(channel&&ctx?.sb)ctx.sb.removeChannel(channel);if(poll)clearInterval(poll)});
