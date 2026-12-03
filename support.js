@@ -172,6 +172,98 @@
     rows.querySelectorAll("[data-group-inquiry-reply]").forEach(button=>button.addEventListener("click",()=>sendGroupInquiryReply(button.dataset.groupInquiryReply,button)));
   }
 
+  const deputyLinkKey = id => "tend-deputy-application-link-" + id;
+  const deputyStatus = status => ({active:"모집 중",used:"제출 완료",closed:"종료"}[status]||status);
+  const deputyDate = value => value ? new Date(value).toLocaleString("ko-KR") : "—";
+  async function deputyAction(body){
+    const {data,error}=await ctx.sb.functions.invoke("deputy-application",{body});
+    if(error||data?.error)throw new Error(data?.error||error?.message||"요청을 처리하지 못했어요.");
+    return data;
+  }
+  function renderDeputyForms(forms){
+    const active=forms.find(form=>form.status==="active");
+    const activeBox=$("#deputy-active-link");
+    const createButton=$("#deputy-create-link");
+    if(createButton){createButton.disabled=!!active;createButton.textContent=active?"진행 중인 설문이 있어요":"지원 설문 링크 생성"}
+    if(activeBox){
+      if(!active) activeBox.innerHTML='<div class="empty" style="border:1px dashed var(--line);border-radius:12px;padding:16px">현재 진행 중인 지원 설문이 없습니다.</div>';
+      else {
+        let saved="";
+        try{saved=localStorage.getItem(deputyLinkKey(active.id))||""}catch{}
+        activeBox.innerHTML='<div class="card" style="padding:16px;background:var(--surface,var(--white));border:1px solid var(--line);border-radius:13px"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><strong>현재 모집 중인 지원 링크</strong><span class="badge green">모집 중</span></div><small style="display:block;color:var(--muted);margin:7px 0 10px">생성일 · '+esc(deputyDate(active.created_at))+'</small>'+
+          (saved?'<div style="display:flex;gap:8px;flex-wrap:wrap"><input class="control" id="deputy-active-url" readonly value="'+esc(saved)+'" style="flex:1;min-width:220px"><button class="btn btn-light" id="deputy-copy-link" type="button">링크 복사</button></div>':'<p class="page-subtitle">이 링크는 다른 브라우저에서 생성되어 주소를 가져올 수 없습니다. 종료한 뒤 새 링크를 생성해 주세요.</p>')+
+          '<button class="btn btn-light" id="deputy-close-link" data-form-id="'+esc(active.id)+'" type="button" style="margin-top:10px;color:#d94848">모집 종료 및 링크 무효화</button></div>';
+        $("#deputy-copy-link")?.addEventListener("click",async()=>{
+          const value=$("#deputy-active-url")?.value||"";
+          if(!value)return;
+          try{await navigator.clipboard.writeText(value);toast("지원 링크를 복사했어요.")}catch{window.prompt("아래 링크를 복사해 주세요.",value)}
+        });
+        $("#deputy-close-link")?.addEventListener("click",async()=>{
+          if(!confirm("지금 지원을 종료할까요? 기존 링크는 즉시 무효화됩니다."))return;
+          const button=$("#deputy-close-link");button.disabled=true;
+          try{
+            await deputyAction({action:"close",form_id:active.id});
+            try{localStorage.removeItem(deputyLinkKey(active.id))}catch{}
+            toast("모집을 종료하고 링크를 무효화했어요.");
+            await loadDeputyApplications();
+          }catch(error){console.error("Deputy application close failed:",error);toast(error.message||"모집을 종료하지 못했어요.");button.disabled=false}
+        });
+      }
+    }
+    const host=$("#deputy-application-list");
+    if(!host)return;
+    if(!forms.length){host.innerHTML='<div class="empty">아직 생성된 지원 설문이 없습니다.</div>';return}
+    host.innerHTML=forms.map(form=>{
+      const app=form.application;
+      const answers=app?[
+        ["Discord 닉네임",app.nickname],
+        ["Discord 사용자명",app.discord_username],
+        ["지원 동기",app.motivation],
+        ["관련 경험",app.experience||"작성하지 않음"],
+        ["활동 가능 시간",app.availability],
+        ["상황 대처 답변",app.scenario],
+        ["개선 제안",app.improvements],
+        ["업무 책임 동의",app.commitment?"동의함":"동의하지 않음"]
+      ]:[];
+      return '<article class="experiment-member-row" style="display:block"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div class="experiment-member-info"><strong>지원 설문 · '+esc(deputyDate(form.created_at))+'</strong><small>상태 · '+esc(deputyStatus(form.status))+(form.used_at?' · 제출 '+esc(deputyDate(form.used_at)):'')+(form.closed_at?' · 종료 '+esc(deputyDate(form.closed_at)):'')+'</small></div><span class="badge '+(form.status==="active"?"green":form.status==="used"?"blue":"")+'">'+esc(deputyStatus(form.status))+'</span></div>'+
+        (app?'<details style="margin-top:12px"><summary style="cursor:pointer;font-size:12px;font-weight:750">지원서 답변 확인</summary><div style="display:grid;gap:10px;margin-top:12px">'+answers.map(([label,value])=>'<div><small style="display:block;color:var(--muted);font-size:10px;margin-bottom:3px">'+esc(label)+'</small><div style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.7">'+esc(value)+'</div></div>').join("")+'</div></details>':'<p class="page-subtitle" style="margin:10px 0 0">'+(form.status==="active"?"아직 지원서가 제출되지 않았습니다.":"접수된 지원서가 없습니다.")+'</p>')+
+        '</article>';
+    }).join("");
+  }
+  async function loadDeputyApplications(){
+    const panel=$("#deputy-application-admin");
+    if(!panel||!ctx?.isSuperAdmin)return;
+    panel.classList.remove("hidden");
+    const host=$("#deputy-application-list");
+    if(host&&!host.dataset.loaded)host.innerHTML='<div class="empty">지원 내역을 불러오는 중…</div>';
+    try{
+      const data=await deputyAction({action:"list"});
+      const forms=data.forms||[];
+      const submissions=forms.filter(form=>!!form.application).length;
+      $("#deputy-application-count").textContent=forms.length+"개 설문 · "+submissions+"건 접수";
+      renderDeputyForms(forms);
+      if(host)host.dataset.loaded="true";
+    }catch(error){
+      console.error("Deputy applications load failed:",error);
+      if(host)host.innerHTML='<div class="empty">지원 내역을 불러오지 못했어요. 잠시 후 새로고침해 주세요.</div>';
+      $("#deputy-application-count").textContent="조회 실패";
+    }
+  }
+  async function createDeputyApplicationLink(){
+    const button=$("#deputy-create-link");if(!button)return;
+    if(!confirm("새 부대표 지원 설문 링크를 생성할까요? 기존 모집 링크가 있다면 자동으로 종료됩니다."))return;
+    button.disabled=true;button.textContent="생성 중…";
+    try{
+      const data=await deputyAction({action:"create"});
+      try{localStorage.setItem(deputyLinkKey(data.form.id),data.url)}catch{}
+      toast("부대표 지원 링크를 생성했어요.");
+      await loadDeputyApplications();
+    }catch(error){
+      console.error("Deputy application link creation failed:",error);
+      toast(error.message||"지원 링크를 생성하지 못했어요.");
+      button.disabled=false;button.textContent="지원 설문 링크 생성";
+    }
+  }
   async function init(options){
     ctx=options;
     $("#support-list-title").textContent=isAdmin()?"전체 문의":"내 문의";
@@ -183,6 +275,7 @@
     $("#support-refresh")?.addEventListener("click",()=>loadTickets(true));
     await loadTickets(false);
     if(isAdmin()&&$("#group-inquiries-panel")){await loadGroupInquiries();$("#group-inquiry-refresh")?.addEventListener("click",loadGroupInquiries)}
+    if(ctx?.isSuperAdmin&&$("#deputy-application-admin")){await loadDeputyApplications();$("#deputy-application-refresh")?.addEventListener("click",loadDeputyApplications);$("#deputy-create-link")?.addEventListener("click",createDeputyApplicationLink)}
     subscribe();
   }
   window.TEND_SUPPORT={init};
