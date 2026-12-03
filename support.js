@@ -110,8 +110,47 @@
       .on("postgres_changes",{event:"*",schema:"public",table:"support_tickets"},()=>loadTickets(true))
       .subscribe();
     if(poll)clearInterval(poll);
-    poll=setInterval(()=>{if(!document.hidden)loadTickets(true)},10000);
+    poll=setInterval(()=>{if(!document.hidden){loadTickets(true);if(isAdmin())loadGroupInquiries()}},10000);
   }
+
+  const inquiryCategory = value => ({general:"일반 문의",service:"서비스 문의",partnership:"제휴 및 협업",other:"기타"}[value]||"기타");
+  const inquiryStatus = value => ({new:"신규",reviewing:"확인 중",resolved:"처리 완료"}[value]||value);
+  async function loadGroupInquiries(){
+    const rows=$("#group-inquiry-rows");
+    if(!rows||!isAdmin())return;
+    rows.innerHTML='<tr><td colspan="5" class="empty">문의 목록을 불러오는 중…</td></tr>';
+    const {data,error}=await ctx.sb.from("group_inquiries")
+      .select("id,sender_name,sender_email,category,subject,message,status,created_at")
+      .order("created_at",{ascending:false}).limit(100);
+    if(error){
+      console.error("TEND GROUP inquiries load failed:",error);
+      rows.innerHTML='<tr><td colspan="5" class="empty">문의 목록을 불러오지 못했어요. 권한과 데이터베이스 설정을 확인해 주세요.</td></tr>';
+      $("#group-inquiry-count").textContent="조회 실패";
+      return;
+    }
+    const items=data||[];
+    $("#group-inquiry-count").textContent=items.length+"건";
+    if(!items.length){rows.innerHTML='<tr><td colspan="5" class="empty">아직 접수된 문의가 없어요.</td></tr>';return}
+    rows.innerHTML=items.map(item=>'<tr>'+
+      '<td>'+esc(new Date(item.created_at).toLocaleString("ko-KR"))+'</td>'+
+      '<td><strong>'+esc(item.sender_name)+'</strong><small><a href="mailto:'+esc(item.sender_email)+'">'+esc(item.sender_email)+'</a></small></td>'+
+      '<td>'+esc(inquiryCategory(item.category))+'</td>'+
+      '<td><strong>'+esc(item.subject)+'</strong><details style="margin-top:7px"><summary style="cursor:pointer;color:var(--muted);font-size:11px">내용 보기</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere;max-width:420px;line-height:1.7">'+esc(item.message)+'</p></details></td>'+
+      '<td><select class="control" data-group-inquiry-status="'+esc(item.id)+'" aria-label="문의 처리 상태">'+
+      '<option value="new" '+(item.status==="new"?"selected":"")+'>신규</option>'+
+      '<option value="reviewing" '+(item.status==="reviewing"?"selected":"")+'>확인 중</option>'+
+      '<option value="resolved" '+(item.status==="resolved"?"selected":"")+'>처리 완료</option>'+
+      '</select></td></tr>').join("");
+    rows.querySelectorAll("[data-group-inquiry-status]").forEach(select=>select.addEventListener("change",async()=>{
+      const next=select.value,id=select.dataset.groupInquiryStatus;
+      select.disabled=true;
+      const {error:updateError}=await ctx.sb.from("group_inquiries").update({status:next}).eq("id",id);
+      select.disabled=false;
+      if(updateError){console.error("TEND GROUP inquiry status update failed:",updateError);toast("문의 상태를 변경하지 못했어요.");await loadGroupInquiries();return}
+      toast("문의 상태를 '"+inquiryStatus(next)+"'(으)로 변경했어요.");
+    }));
+  }
+
   async function init(options){
     ctx=options;
     $("#support-list-title").textContent=isAdmin()?"전체 문의":"내 문의";
@@ -121,7 +160,7 @@
     $("#support-reply-form")?.addEventListener("submit",sendReply);
     $("#support-ticket-toggle")?.addEventListener("click",toggleTicket);
     $("#support-refresh")?.addEventListener("click",()=>loadTickets(true));
-    await loadTickets(false);subscribe();
+    await loadTickets(false);\n    if(isAdmin()&&$("#group-inquiries-panel")){await loadGroupInquiries();$("#group-inquiry-refresh")?.addEventListener("click",loadGroupInquiries)}\n    subscribe();
   }
   window.TEND_SUPPORT={init};
   window.addEventListener("beforeunload",()=>{if(channel&&ctx?.sb)ctx.sb.removeChannel(channel);if(poll)clearInterval(poll)});
