@@ -8,7 +8,12 @@
 
   async function invoke(body) {
     const { data, error } = await client.functions.invoke("deputy-application", { body });
-    if (error || data?.error) throw new Error(data?.error || error?.message || "요청을 처리하지 못했습니다.");
+    if (error) {
+      let detail = null;
+      try { detail = await error.context?.clone?.().json(); } catch {}
+      throw new Error(detail?.error || data?.error || error.message || "요청을 처리하지 못했습니다.");
+    }
+    if (data?.error) throw new Error(data.error);
     return data;
   }
 
