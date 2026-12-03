@@ -58,7 +58,7 @@ to authenticated
 using (public.tend_is_support_admin())
 with check (public.tend_is_support_admin());
 
-revoke all on public.group_inquiries from public;
+revoke all on public.group_inquiries from public, anon, authenticated;
 grant usage on schema public to anon, authenticated;
 grant insert on public.group_inquiries to anon, authenticated;
 grant select, update on public.group_inquiries to authenticated;
