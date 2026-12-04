@@ -140,22 +140,28 @@
   }
   async function loadServers() {
     const select=$("#managed-server-select");
+    const timeout=(promise,ms=20000)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error("서버 목록 조회 시간이 초과됐어요.")),ms))]);
+    let liveGuilds=null;
     try {
       const {data:{session}}=await sb.auth.getSession();
       if(session?.provider_token){
+        const response=await timeout(fetch("https://discord.com/api/v10/users/@me/guilds",{headers:{Authorization:"Bearer "+session.provider_token}}),15000);
+        if(!response.ok)throw new Error("Discord 서버 목록 조회 실패 ("+response.status+")");
+        const payload=await response.json();
+        if(!Array.isArray(payload))throw new Error("Discord 서버 목록 응답 형식이 올바르지 않아요.");
+        liveGuilds=payload;
         const {error}=await sb.functions.invoke("discord-action",{body:{action:"cache_guilds",provider_token:session.provider_token}});
-        if(error)console.warn("Discord guild cache refresh failed; using saved server permissions:",error);
+        if(error)console.warn("Discord guild cache refresh failed; using live Discord response:",error);
       }
-    } catch(error) { console.warn("Discord guild cache refresh unavailable; using saved server permissions:",error); }
+    } catch(error) { console.warn("Live Discord guild list unavailable; using saved server permissions:",error); }
     select.innerHTML='<option value="">서버 목록 불러오는 중…</option>';
-    const timeout=(promise,ms=20000)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error("서버 목록 조회 시간이 초과됐어요.")),ms))]);
     let paid,free,guildAccess;
     const cutoff=new Date(Date.now()-30*24*60*60*1000).toISOString();
     try {
       [paid,free,guildAccess]=await timeout(Promise.all([
         sb.from("purchase_requests").select("server_id,server_name,status,created_at,expires_at,plan").eq("user_id",user.id).eq("status","approved").not("server_id","is",null).order("created_at",{ascending:false}),
         sb.from("free_entitlements").select("server_id,server_name,status,created_at").eq("user_id",user.id).eq("status","active").order("created_at",{ascending:false}),
-        sb.from("discord_user_guilds").select("guild_id,guild_name,is_owner,permissions,can_manage,synced_at").eq("user_id",user.id).eq("can_manage",true).gte("synced_at",cutoff).order("guild_name",{ascending:true})
+        sb.from("discord_user_guilds").select("guild_id,guild_name,is_owner,permissions,can_manage,synced_at").eq("user_id",user.id).gte("synced_at",cutoff).order("guild_name",{ascending:true})
       ]));
     } catch(e) {
       console.error("managed server list request failed:",e);
@@ -185,10 +191,22 @@
       if(existing?.entitled&&!existing.expired)return;
       map.set(id,{...r,server_id:id,plan:r.plan||"유료",entitled:!expired,expired});
     });
-    (guildAccess.data||[]).forEach(g=>{
-      if(!g.guild_id)return;
-      const id=String(g.guild_id);
-      if(!map.has(id))map.set(id,{server_id:id,server_name:g.guild_name||"Discord 서버",plan:"none",entitled:false,expired:false,requiresActivation:true});
+    const guildRows=liveGuilds||guildAccess.data||[];
+    guildRows.forEach(g=>{
+      const rawId=g.guild_id??g.id;
+      if(!rawId)return;
+      const id=String(rawId);
+      const permissions=String(g.permissions||"0");
+      let canManage=g.owner===true||g.is_owner===true;
+      try{canManage=canManage||(BigInt(permissions)&(8n|32n))!==0n}catch{}
+      const name=g.guild_name||g.name||"Discord 서버";
+      const existing=map.get(id);
+      if(existing){
+        existing.server_name=name;
+        existing.requiresPermission=!canManage;
+      }else{
+        map.set(id,{server_id:id,server_name:name,plan:"none",entitled:false,expired:false,requiresActivation:true,requiresPermission:!canManage});
+      }
     });
     let rows=[...map.values()].sort((a,b)=>String(a.server_name||"").localeCompare(String(b.server_name||""),"ko"));
     if(!rows.length){
@@ -232,15 +250,15 @@
     }
     const optionLabel=r=>{
       const plan=r.plan==="FREE"?"FREE":r.plan==="none"?"":r.plan;
-      const state=r.expired?"기간 만료":r.requiresActivation?"이용 연결 필요":plan==="FREE"?"FREE":"유료";
+      const state=r.requiresPermission?"관리 권한 필요":r.expired?"기간 만료":r.requiresActivation?"이용 연결 필요":plan==="FREE"?"FREE":"유료";
       const botState=r.botGuild?.bot_present===true?"봇 연결됨":"봇 초대 필요";
       return escapeHtml(r.server_name||"Discord 서버")+" · "+state+" · "+botState;
     };
     select.innerHTML='<option value="">관리할 서버 선택</option>'+rows.map(r=>{
-      const disabled=!r.entitled||r.expired||r.botGuild?.bot_present!==true;
+      const disabled=!r.entitled||r.expired||r.requiresPermission||r.botGuild?.bot_present!==true;
       return '<option value="'+escapeHtml(r.server_id)+'" data-plan="'+(r.plan==="FREE"?"free":r.entitled?"paid":"none")+'" '+(disabled?'disabled':'')+'>'+optionLabel(r)+'</option>';
     }).join("");
-    const selectable=rows.filter(r=>r.entitled&&!r.expired&&r.botGuild?.bot_present===true);
+    const selectable=rows.filter(r=>r.entitled&&!r.expired&&!r.requiresPermission&&r.botGuild?.bot_present===true);
     const previous=selectable.find(r=>String(r.server_id)===String(serverId));
     const chosen=previous||selectable[0];
     if(chosen){
@@ -252,7 +270,7 @@
     }else{
       serverId="";serverPlan="none";select.value="";
       applyPlanRestrictions();
-      $("#managed-server-info").textContent="관리자 권한이 있는 서버는 모두 표시돼요. 봇 초대 필요, 이용 연결 필요 또는 기간 만료로 표시된 서버는 해당 상태를 먼저 해결해 주세요.";
+      $("#managed-server-info").textContent="참여 중인 Discord 서버를 표시해요. 관리 권한 필요, 봇 초대 필요, 이용 연결 필요 또는 기간 만료로 표시된 서버는 해당 상태를 먼저 해결해 주세요.";
     }
   }
   function applyPlanRestrictions() {
