@@ -124,7 +124,7 @@ try{
    const guilds=await response.json();
    manageable=(Array.isArray(guilds)?guilds:[]).filter(g=>{
     if(g.owner)return true;
-    try{return (BigInt(g.permissions||"0")&8n)===8n}catch{return false}
+    try{return (BigInt(g.permissions||"0")&(8n|32n))!==0n}catch{return false}
    }).sort((a,b)=>String(a.name).localeCompare(String(b.name),"ko"));
    const {error:cacheError}=await sb.functions.invoke("discord-action",{body:{action:"cache_guilds",provider_token:accessToken}});
    if(cacheError)console.warn("Discord guild permission cache update failed:",cacheError);
