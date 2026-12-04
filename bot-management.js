@@ -107,6 +107,30 @@
     $("#announcement-mention").addEventListener("change",()=>$("#announcement-role-field").classList.toggle("hidden",$("#announcement-mention").value!=="role"));
     $("#managed-server-select").addEventListener("change",async()=>{serverId=$("#managed-server-select").value;if(serverId)await loadServerData();});
     $("#reload-bot-data").addEventListener("click",loadServers);
+    $("#reconnect-discord").addEventListener("click",async()=>{
+      const button=$("#reconnect-discord");
+      button.disabled=true;
+      button.textContent="Discord 연결 중…";
+      try{
+        localStorage.setItem("tend-auth-next","https://tend.tendsite.shop/bot.html");
+        const {data,error}=await sb.auth.signInWithOAuth({
+          provider:"discord",
+          options:{
+            redirectTo:"https://tend.tendsite.shop/login.html",
+            scopes:"identify email guilds"
+          }
+        });
+        if(error)throw error;
+        if(data?.url)location.assign(data.url);
+        else throw new Error("Discord 인증 주소를 받지 못했어요.");
+      }catch(error){
+        try{localStorage.removeItem("tend-auth-next")}catch{}
+        console.error("Discord guild reauthorization failed:",error);
+        button.disabled=false;
+        button.textContent="Discord 다시 연결";
+        notify("Discord 서버 목록을 다시 연결하지 못했어요. 잠시 후 다시 시도해 주세요.");
+      }
+    });
     $("#open-discord-inventory").addEventListener("click",openDiscordInventory);
     $("#start-management").addEventListener("click",()=>management(true));
     $("#stop-management").addEventListener("click",()=>management(false));
