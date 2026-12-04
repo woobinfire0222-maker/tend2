@@ -140,6 +140,13 @@
   }
   async function loadServers() {
     const select=$("#managed-server-select");
+    try {
+      const {data:{session}}=await sb.auth.getSession();
+      if(session?.provider_token){
+        const {error}=await sb.functions.invoke("discord-action",{body:{action:"cache_guilds",provider_token:session.provider_token}});
+        if(error)console.warn("Discord guild cache refresh failed; using saved server permissions:",error);
+      }
+    } catch(error) { console.warn("Discord guild cache refresh unavailable; using saved server permissions:",error); }
     select.innerHTML='<option value="">서버 목록 불러오는 중…</option>';
     const timeout=(promise,ms=20000)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error("서버 목록 조회 시간이 초과됐어요.")),ms))]);
     let paid,free,guildAccess;
@@ -211,11 +218,10 @@
       r.botGuild=g||null;
       if(g?.server_name)r.server_name=g.server_name;
     });
-    rows=rows.filter(r=>r.botGuild?.bot_present===true);
     if(!rows.length){
-      select.innerHTML='<option value="">봇이 초대된 서버가 없습니다.</option>';
+      select.innerHTML='<option value="">표시할 Discord 서버가 없습니다.</option>';
       serverId="";serverPlan="none";applyPlanRestrictions();
-      $("#managed-server-info").textContent="TEND 봇이 초대된 서버 중 이용 권한이 연결된 서버가 없어요.";
+      $("#managed-server-info").textContent="Discord 관리자 권한이 확인된 서버가 없습니다.";
       return;
     }
     const expiredRows=rows.filter(r=>r.expired);
@@ -227,13 +233,14 @@
     const optionLabel=r=>{
       const plan=r.plan==="FREE"?"FREE":r.plan==="none"?"":r.plan;
       const state=r.expired?"기간 만료":r.requiresActivation?"이용 연결 필요":plan==="FREE"?"FREE":"유료";
-      return escapeHtml(r.server_name||"Discord 서버")+" · "+state;
+      const botState=r.botGuild?.bot_present===true?"봇 연결됨":"봇 초대 필요";
+      return escapeHtml(r.server_name||"Discord 서버")+" · "+state+" · "+botState;
     };
     select.innerHTML='<option value="">관리할 서버 선택</option>'+rows.map(r=>{
-      const disabled=!r.entitled||r.expired;
+      const disabled=!r.entitled||r.expired||r.botGuild?.bot_present!==true;
       return '<option value="'+escapeHtml(r.server_id)+'" data-plan="'+(r.plan==="FREE"?"free":r.entitled?"paid":"none")+'" '+(disabled?'disabled':'')+'>'+optionLabel(r)+'</option>';
     }).join("");
-    const selectable=rows.filter(r=>r.entitled&&!r.expired);
+    const selectable=rows.filter(r=>r.entitled&&!r.expired&&r.botGuild?.bot_present===true);
     const previous=selectable.find(r=>String(r.server_id)===String(serverId));
     const chosen=previous||selectable[0];
     if(chosen){
@@ -245,7 +252,7 @@
     }else{
       serverId="";serverPlan="none";select.value="";
       applyPlanRestrictions();
-      $("#managed-server-info").textContent="목록에는 Discord 관리자 서버가 표시돼요. '이용 연결 필요' 또는 '기간 만료'로 표시된 서버는 무료 이용 시작에서 연결하거나 이용 기간을 확인해 주세요.";
+      $("#managed-server-info").textContent="관리자 권한이 있는 서버는 모두 표시돼요. 봇 초대 필요, 이용 연결 필요 또는 기간 만료로 표시된 서버는 해당 상태를 먼저 해결해 주세요.";
     }
   }
   function applyPlanRestrictions() {
