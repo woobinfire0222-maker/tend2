@@ -228,8 +228,6 @@
       if(existing){
         existing.server_name=name;
         existing.requiresPermission=!canManage;
-      }else{
-        map.set(id,{server_id:id,server_name:name,plan:"none",entitled:false,expired:false,requiresActivation:true,requiresPermission:!canManage});
       }
     });
     let rows=[...map.values()].sort((a,b)=>String(a.server_name||"").localeCompare(String(b.server_name||""),"ko"));
@@ -260,10 +258,11 @@
       r.botGuild=g||null;
       if(g?.server_name)r.server_name=g.server_name;
     });
+    rows=rows.filter(r=>r.entitled&&!r.expired&&!r.requiresPermission&&r.botGuild?.bot_present===true);
     if(!rows.length){
-      select.innerHTML='<option value="">표시할 Discord 서버가 없습니다.</option>';
+      select.innerHTML='<option value="">관리 가능한 서버가 없습니다.</option>';
       serverId="";serverPlan="none";applyPlanRestrictions();
-      $("#managed-server-info").textContent="Discord 관리자 권한이 확인된 서버가 없습니다.";
+      $("#managed-server-info").textContent="TEND 봇이 연결되어 있고, 이용 권한과 Discord 관리 권한이 확인된 서버만 표시합니다.";
       return;
     }
     const expiredRows=rows.filter(r=>r.expired);
